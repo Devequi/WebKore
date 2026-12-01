@@ -12,7 +12,7 @@ import { Avatar } from "../../components/ui/Avatar.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { useConfirmation } from "../../components/ui/ConfirmDialog.jsx";
 import { PositionField } from "./PositionField.jsx";
-import { ManagedAthleteForm } from "./ManagedAthleteForm.jsx";
+import { LinkManagedAthlete, ManagedAthleteForm } from "./ManagedAthleteForm.jsx";
 import { positionError } from "../../../shared/positions.js";
 import { KpiCard } from "../../components/ui/KpiCard.jsx";
 import { EmptyState } from "../../components/ui/EmptyState.jsx";
@@ -50,11 +50,16 @@ function AthleteProfile({ athlete, team, stats, averageScore, today, actions, he
 
   async function save(event) {
     event.preventDefault();
-    if (pending || positionError(team.modality, draft.position)) return;
+    if (pending) return;
+    const { position, ...patch } = draft;
+    if (position !== (athlete.position ?? "")) {
+      if (positionError(team.modality, position)) return;
+      patch.position = position;
+    }
     setPending(true);
     setFeedback(null);
     await runUiAction(
-      () => actions.updateAthlete({ athleteId: athlete.id, teamId: team.id, patch: draft }),
+      () => actions.updateAthlete({ athleteId: athlete.id, teamId: team.id, patch }),
       (error) => setFeedback({ type: "error", text: error.message || "Não foi possível atualizar o atleta." }),
       () => {
         closeEditor();
@@ -82,7 +87,7 @@ function AthleteProfile({ athlete, team, stats, averageScore, today, actions, he
             ...(athlete.isManaged ? { name: athlete.name, birthDate: athlete.birthDate } : {}) });
         }}>Editar atleta</Button>
     </div>
-    <CardGrid className="kpi-grid athlete-kpis" label="Resumo do atleta">
+    <CardGrid className="kpi-grid athlete-kpis roster-athlete-summary" label="Resumo do atleta">
       <KpiCard icon={Activity} label="Presença" value={percent(stats.presenceAverage)} />
       <KpiCard icon={CalendarDays} label="Treinos" value={stats.trainingsCount} />
       <KpiCard icon={Trophy} label="Desempenho" value={scoreLabel(averageScore)} />
@@ -101,11 +106,11 @@ function AthleteProfile({ athlete, team, stats, averageScore, today, actions, he
               <input ref={numberField} inputMode="numeric" value={draft.number}
                 onChange={(event) => setDraft({ ...draft, number: event.target.value })} />
             </label>
-            <PositionField modality={team.modality} value={draft.position}
+            <PositionField modality={team.modality} value={draft.position} originalValue={athlete.position ?? ""}
               onChange={(event) => setDraft({ ...draft, position: event.target.value })} />
           </div>
           <div className="athlete-editor__actions">
-            <Button icon={Save} type="submit" disabled={Boolean(positionError(team.modality, draft.position))}>Salvar</Button>
+            <Button icon={Save} type="submit">Salvar</Button>
             <Button type="button" variant="ghost" onClick={() => { setFeedback(null); closeEditor(); }}>Cancelar</Button>
             <Button icon={Trash2} type="button" variant="danger" disabled={removing} onClick={() => onRemove(athlete)}>Remover</Button>
           </div>
@@ -241,7 +246,7 @@ export function AthletesPage({
       </section>
 
       {atletaSelecionado ? <section className="page-stack athlete-detail-stack">
-        {atletaSelecionado.isManaged && <ManagedAthleteForm key={`link:${selectionKey}`} athlete={atletaSelecionado} team={team} actions={actions} onLinked={selectAthlete} />}
+        {atletaSelecionado.isManaged && <LinkManagedAthlete key={`link:${selectionKey}`} athlete={atletaSelecionado} team={team} actions={actions} onLinked={selectAthlete} />}
         <AthleteProfile key={selectionKey} athlete={atletaSelecionado} team={team} stats={stats} today={today}
           actions={actions} averageScore={performance.averageScore} headingRef={profileHeading} onRemove={remove} removing={removing} />
 

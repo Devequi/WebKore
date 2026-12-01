@@ -14,14 +14,31 @@ import { ratingEntries, scoreLabel } from "../performance/model/athletePerforman
 export function TrainingHistory({ trainings, athleteId, recentLimit = 5, showAllLabel = "Ver histórico completo", onOpenTraining }) {
   const [expanded, setExpanded] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
+  const [presence, setPresence] = useState("all");
   const listId = useId();
-  const list = usePaginatedList(trainings, { compare: byNewest, fields: trainingFields });
-  const full = expanded || Boolean(list.query);
+  const filteredTrainings = presence === "all" ? trainings : trainings.filter(training => {
+    const present = training.athletes[athleteId]?.present;
+    return presence === "unknown" ? present == null : present === (presence === "present");
+  });
+  const list = usePaginatedList(filteredTrainings, { compare: byNewest, fields: trainingFields });
+  const filtering = Boolean(list.query) || presence !== "all";
+  const full = expanded || filtering;
   const selected = trainings.find((training) => training.id === selectedId);
   return <CollapsiblePanel title={expanded ? "Histórico completo" : "Treinos recentes"} eyebrow="Histórico individual"
     className="athlete-history-panel" actions={<span className="athlete-note">{trainings.length} registros</span>}>
     {!trainings.length && <p className="empty-content">Seus treinos aparecerão aqui depois que forem registrados pelo treinador.</p>}
-    {!!trainings.length && <SearchInput list={list} label="Buscar no histórico" />}
+    {!!trainings.length && <div className="athlete-history-filters">
+      <SearchInput list={list} label="Buscar no histórico" />
+      <select aria-label="Filtrar por presença" value={presence} onChange={event => {
+        setPresence(event.target.value);
+        list.setPage(1);
+      }}>
+        <option value="all">Todas as presenças</option>
+        <option value="present">Presente</option>
+        <option value="absent">Ausente</option>
+        <option value="unknown">Presença não informada</option>
+      </select>
+    </div>}
     <div className="athlete-training-list" id={listId}>{(full ? list.items : list.filtered.slice(0, recentLimit)).map((training) => {
       const item = training.athletes[athleteId];
       return <button className="athlete-training-row" type="button" key={training.id} onClick={() => onOpenTraining ? onOpenTraining(training.id) : setSelectedId(training.id)} aria-haspopup={onOpenTraining ? undefined : "dialog"}>
@@ -31,7 +48,8 @@ export function TrainingHistory({ trainings, athleteId, recentLimit = 5, showAll
       </button>;
     })}</div>
     {full && <Pagination list={list} />}
-    {!list.query && trainings.length > recentLimit && <Button type="button" variant="ghost" aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded(!expanded)}>{expanded ? "Mostrar apenas recentes" : showAllLabel}</Button>}
+    {!list.query && presence !== "all" && !list.total && <p role="status">Nenhum treino com essa presença.</p>}
+    {!filtering && trainings.length > recentLimit && <Button type="button" variant="ghost" aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded(!expanded)}>{expanded ? "Mostrar apenas recentes" : showAllLabel}</Button>}
     <TrainingDetails selected={selected} athleteId={athleteId} onClose={() => setSelectedId(null)} />
   </CollapsiblePanel>;
 }

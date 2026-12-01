@@ -1,27 +1,25 @@
 import { ChevronDown } from "lucide-react";
 import { useId } from "react";
-import { getPositionOptions, positionError } from "../../../shared/positions.js";
+import { getPositionOptions } from "../../../shared/positions.js";
 
-export function PositionField({ modality, value, onChange }) {
+export function PositionField({ modality, value, onChange, originalValue, error }) {
   const id = useId();
   const options = getPositionOptions(modality);
-  const error = positionError(modality, value);
+  const legacy = originalValue && options && !options.includes(originalValue);
 
   return <label htmlFor={id}>
     Posição
     {options ? <>
       <span className="position-field__select">
-        <select id={id} value={error ? "" : value} onChange={onChange} required
+        <select id={id} name="position" value={value} onChange={onChange} required={originalValue === undefined}
           aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}>
           <option value="" disabled>Selecione uma posição</option>
+          {legacy && <option value={originalValue}>{originalValue} (posição cadastrada)</option>}
           {options.map((position) => <option key={position} value={position}>{position}</option>)}
         </select>
         <ChevronDown size={18} aria-hidden="true" />
       </span>
-      {error && <small id={`${id}-error`} className="position-field__error">
-        {value ? `Posição atual: “${value}”. O valor será preservado até salvar uma nova seleção. ` : ""}
-        {error}
-      </small>}
-    </> : <input id={id} value={value} onChange={onChange} />}
+    </> : <input id={id} name="position" value={value} onChange={onChange} maxLength={191} />}
+    {error && <small id={`${id}-error`} role="alert" className="position-field__error">{error}</small>}
   </label>;
 }

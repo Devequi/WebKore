@@ -16,6 +16,8 @@ test("média coletiva exclui notas ausentes, preserva zero e mantém peso por re
   assert.equal(result.presenceAverage, 80);
   assert.equal(result.observations.length, 2);
   assert.equal(result.observations[0].ratings.Técnica, 5);
+  assert.equal(result.observations[0].evaluatedAthletes, 2);
+  assert.deepEqual(result.observations[0].criterionCounts, { Técnica: 2, Participação: 1 });
   assert.equal(result.observations[1].ratings.Participação, undefined);
   assert.equal(result.improvement.change, 3);
   assert.equal(result.best.name, "Participação");
@@ -50,6 +52,7 @@ test("gráfico por função preserva a nota final e separa critérios com o mesm
   const keepers = teamPerformance(trainings, "t", "GOALKEEPER");
   assert.deepEqual(overall.observations.map((point) => point.averageScore), [6, 6]);
   assert.deepEqual(line.observations.map((point) => point.averageScore), [8, null]);
+  assert.deepEqual(line.observations.map(point => point.evaluatedAthletes), [1, 0]);
   assert.deepEqual(keepers.observations.map((point) => point.averageScore), [0, 6]);
   assert.deepEqual(line.observations[0].ratings, { Posicionamento: 10, Pressão: 2 });
   assert.deepEqual(keepers.observations[0].ratings, { Posicionamento: 0, Reflexos: 0 });

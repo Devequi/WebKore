@@ -39,6 +39,9 @@
 .athlete-performance__value { order: 2; font-weight: 600; font-size: clamp(1.1rem, 1.7vw, 1.4rem); line-height: 1.4; }
 .athlete-performance__detail { order: 3; font-size: var(--text-xs); color: var(--muted-strong); }
 .athlete-performance__hint { margin-top: .85rem; color: var(--muted); font-size: var(--text-xs); line-height: 1.5; }
+.athlete-history-filters { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-sm); margin-bottom: var(--space-md); }
+.athlete-history-filters .list-search { flex: 2 1 15rem; min-width: 0; }
+.athlete-history-filters select { flex: 1 1 11rem; min-width: 0; margin: 0; }
 .athlete-training-list { display: grid; gap: .75rem; margin-bottom: var(--space-md); }
 .athlete-training-row { display: grid; gap: .6rem; width: 100%; min-width: 0; padding: var(--space-md); text-align: left; background: var(--surface-strong); border: 1px solid var(--line); border-radius: var(--radius); }
 .athlete-training-row:hover { border-color: var(--line-strong); background: var(--surface-hover); }

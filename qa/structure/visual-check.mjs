@@ -34,12 +34,13 @@ const training = { id: 'qa-training', teamId: team.id, date: '2026-11-18', type:
 const documents = initialLegalDocuments.map(d => ({ ...d, id: `${d.type}-${d.version}`, publishedAt: coach.createdAt, contentHash: 'qa-only' }));
 const legal = { documents, pending: [], consents: [], history: documents.map((document, index) => ({ id: `qa-decision-${index}`, document, documentId: document.id, action: document.type === 'TERMS' ? 'ACCEPT' : 'ACKNOWLEDGE', occurredAt: coach.createdAt })) };
 const cases = [
+  ['training-review', 'coach', '/coach/teams/qa-team/trainings/qa-training'],
   ...['regular', 'long', 'empty'].map(suffix => ['athlete-criteria-' + suffix, 'athlete', '/athlete/teams/qa-team/performance']),
   ['athlete-overview-history', 'athlete', '/athlete/teams/qa-team'],
   ['athlete-overview-long', 'athlete', '/athlete/teams/qa-team'],
   ['athlete-lobby-multiple', 'athlete', '/athlete/teams'],
   ['coach-lobby', 'coach', '/coach/teams'], ['athlete-lobby', 'athlete', '/athlete/teams'],
-  ['coach-home', 'coach', '/coach/teams/qa-team'], ['athlete-home', 'athlete', '/athlete/teams/qa-team'],
+  ['coach-home', 'coach', '/coach/teams/qa-team'], ['coach-chart-history', 'coach', '/coach/teams/qa-team'], ['athlete-home', 'athlete', '/athlete/teams/qa-team'],
   ['athlete-keeper', 'athlete', '/athlete/teams/qa-team/performance'], ['athlete-goal-progress', 'athlete', '/athlete/teams/qa-team/goals'],
   ['athlete-no-team', 'athlete', '/athlete/teams'], ['athlete-no-scores', 'athlete', '/athlete/teams/qa-team'],
   ['athlete-performance', 'athlete', '/athlete/teams/qa-team/performance'], ['athlete-goals', 'athlete', '/athlete/teams/qa-team/goals'],
@@ -104,7 +105,7 @@ try {
         state.memberships[0].position = 'Goleiro';
         state.trainings[0].athletes[athlete.id] = record('GOALKEEPER');
       }
-      if (name.startsWith('athlete-overview-')) {
+      if (name.startsWith('athlete-overview-') || name === 'coach-chart-history') {
         const criteria = criteriaFor(team, 'OUTFIELD', 'QUALITATIVE');
         state.trainings = Array.from({ length: 8 }, (_, i) => {
           const snapshot = criteria.map((c, j) => ({ criterionId: c.id, name: c.name, score: 4 + j + i % 4 }));
@@ -113,6 +114,7 @@ try {
           return { ...training, id: 'session-' + i, date: '2026-' + String(i + 3).padStart(2, '0') + '-15',
             athletes: { [athlete.id]: { ...record('OUTFIELD'), criteriaSnapshot: snapshot, ratings, finalScore } } };
         });
+        if (name === 'coach-chart-history') state.trainings[3].athletes = {};
         if (name.endsWith('long')) {
           state.users = [coach, { ...athlete, name: 'Marina Costa de Almeida e Albuquerque dos Santos' }];
           state.teams = [{ ...team, name: 'Associação Universitária de Desenvolvimento Esportivo Metropolitano' }];
@@ -124,6 +126,9 @@ try {
         metric: 'criterion:' + criteriaFor(team,'OUTFIELD','QUANTITATIVE')[0].id, label: 'Gols', unit: 'count', direction: 'atLeast', target: 3, profile: 'OUTFIELD' }];
       if (name === 'athlete-no-team') Object.assign(state,{ teams: [], memberships: [], trainings: [] });
       if (name === 'athlete-no-scores') state.trainings[0].athletes[athlete.id] = { present: false, role: 'OUTFIELD' };
+      if (name === 'training-review') state.trainings[0].athletes = {
+        ...training.athletes, [keeper.id]: { ...record('GOALKEEPER'), ratings: {}, finalScore: null }
+      };
       const pathname = new URL(route.request().url()).pathname;
       if (name === 'team-search' && pathname.endsWith('/teams')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([team]) });
       if (name === 'login-error' && pathname.endsWith('/auth/login')) return route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ message: 'E-mail ou senha incorretos.' }) });
@@ -143,6 +148,62 @@ try {
       await page.locator(name.startsWith('legal-') ? '.legal-page' : role ? '.profile-page, .lobby-page, .app-shell' : '.auth-form').first().waitFor();
       await page.locator('.athlete-loading').waitFor({ state: 'hidden' });
       await page.waitForLoadState('networkidle');
+      if (name === 'training-review') {
+        const section = page.locator('.review-individual');
+        const picker = section.getByRole('combobox');
+        await picker.click();
+        await picker.fill('sem correspondência');
+        await section.getByText('Nenhum atleta encontrado.').waitFor();
+        await picker.press('Escape');
+        await section.getByRole('button', { name: 'Próximo pendente' }).click();
+        assert.equal(await picker.inputValue(), keeper.name);
+        const note = section.locator('.review-ratings input').first();
+        await note.fill('7');
+        await picker.fill('Marina');
+        await picker.press('Enter');
+        assert.equal(await picker.inputValue(), athlete.name);
+        await section.getByLabel('Somente pendentes').check();
+        assert.equal(await picker.inputValue(), keeper.name);
+        assert.equal(await note.inputValue(), '7');
+        await section.getByLabel('Participou do treino').uncheck();
+        await section.getByText('Atleta ausente.').waitFor();
+        await section.getByLabel('Participou do treino').check();
+        assert.equal(await note.inputValue(), '7');
+        assert.ok(await section.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      }
+      if (name === 'coach-home') {
+        const panel = page.locator('.last-training-panel');
+        const metrics = await panel.locator('.team-home__session-stats > div').evaluateAll(items =>
+          items.map(item => ({ top: item.offsetTop, width: item.clientWidth })));
+        assert.equal(metrics.length, 3);
+        assert.ok(metrics.every(item => item.top === metrics[0].top && Math.abs(item.width - metrics[0].width) <= 1));
+        const details = panel.locator('details');
+        assert.equal(await details.evaluate(el => el.open), false);
+        await details.locator('summary').press('Enter');
+        await details.locator('p').waitFor();
+        await details.locator('summary').press('Enter');
+        assert.equal(await details.evaluate(el => el.open), false);
+        console.log(`Último treino: ${width}px, altura ${Math.round((await panel.boundingBox()).height)}px.`);
+      }
+      if (name === 'coach-chart-history') {
+        const chart = page.locator('.team-home .athlete-evolution');
+        const summary = chart.locator('.team-chart__summary');
+        assert.equal(await summary.locator('dd').count(), 4);
+        assert.equal(await summary.locator('dd').last().innerText(), '7');
+        const path = await chart.locator('.recharts-area-curve').getAttribute('d');
+        assert.equal((path.match(/M/g) || []).length, 2, 'A curva deve interromper no treino sem notas.');
+        await chart.getByRole('button', { name: 'Linha', exact: true }).click();
+        await chart.getByLabel('Indicador', { exact: false }).selectOption({ index: 1 });
+        await chart.getByLabel('Período').selectOption('90');
+        await chart.getByLabel('Período').selectOption('all');
+        await chart.locator('summary').click();
+        await chart.locator('tbody tr').first().waitFor();
+        await chart.locator('summary').click();
+        await chart.getByRole('button', { name: 'Visão geral', exact: true }).click();
+        await chart.locator('.recharts-area-dot').nth(1).hover();
+        await chart.locator('.team-chart__tooltip').getByText('Atletas avaliados').waitFor();
+        await chart.getByRole('heading').hover();
+      }
       if (name.startsWith('athlete-overview-')) {
         if (name.endsWith('long') && width >= 1060) {
           const collapse = page.getByRole('button', { name: 'Recolher menu lateral' });

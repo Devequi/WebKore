@@ -2,6 +2,10 @@
    ATHLETES PAGE - Página de atletas do treinador
    ============================================ */
 
+.app-shell .card-grid.roster-athlete-summary .kpi-card strong {
+  font-size: clamp(1.75rem, calc(1.5rem + 2cqi), 2.25rem);
+}
+
 .athletes-layout .athlete-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
@@ -9,7 +13,7 @@
   min-width: 0;
 }
 .athletes-layout .roster-count { margin-top: var(--space-xs); color: var(--muted); font-size: .8rem; }
-.roster-panel__content { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-sm); }
+.roster-panel__content { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-sm); margin-block-start: var(--space-md); }
 .roster-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; }
 .roster-remove { min-height: 44px; padding: 0; color: var(--coral); background: transparent; border: 0; }
 .athletes-layout .athlete-card {

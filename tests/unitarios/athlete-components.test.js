@@ -97,18 +97,15 @@ test("desktop exibe gráficos e resumo abertos e mantém histórico e lista de c
   const training = render(TrainingsPage, { team, state, actions: {} });
   assert.doesNotMatch(training, /Retrair|Expandir/);
 });
-test("posição usa select de quatro opções, carrega seleção salva e preserva valor antigo no aviso", () => {
+test("posição usa catálogo da modalidade e preserva a seleção legada na edição", () => {
   const props = { modality: " FÚTSAL ", value: "Pivô", onChange() {} };
   const html = render(PositionField, props);
   assert.doesNotMatch(html, /<input/);
   assert.match(html, /<option value="Pivô" selected="">Pivô<\/option>/);
-  assert.deepEqual([...html.matchAll(/<option value="([^"]+)"/g)].map((match) => match[1]), ["Goleiro", "Fixo", "Pivô", "Ala"]);
-  const legacy = render(PositionField, { ...props, value: "Ponteiro" });
-  assert.match(legacy, /Posição atual: “Ponteiro”/);
-  assert.match(legacy, /preservado até salvar/);
-  assert.match(legacy, /aria-invalid="true"/);
-  assert.doesNotMatch(legacy, /<option value="Ponteiro"/);
-  assert.match(render(PositionField, { ...props, modality: "Vôlei", value: "Ponteiro" }), /<input[^>]+value="Ponteiro"/);
+  assert.deepEqual([...html.matchAll(/<option value="([^"]+)"/g)].map((match) => match[1]), ["Goleiro", "Fixo", "Ala", "Pivô"]);
+  const legacy = render(PositionField, { ...props, value: "Ponteiro", originalValue: "Ponteiro" });
+  assert.match(legacy, /<option value="Ponteiro" selected="">Ponteiro \(posição cadastrada\)/);
+  assert.match(render(PositionField, { ...props, modality: "Vôlei", value: "Ponteiro" }), /<option value="Ponteiro" selected="">Ponteiro</);
 });
 
 test("perfil abre com edição recolhida e exibe a identificação e os indicadores", () => {
@@ -219,7 +216,7 @@ test("dashboard do treinador usa gráfico compartilhado e distingue equipe sem n
   assert.doesNotMatch(html, /Destaque da equipe/);
   assert.match(html, /Ranking de atletas/);
   assert.match(html, /Ainda não há avaliações suficientes/);
-  assert.doesNotMatch(html, /Melhores do treino/);
+  assert.doesNotMatch(html, /Destaques do treino/);
 });
 
 test("último treino mostra destaque da sessão e melhor atleta ocupa um card independente", () => {
@@ -234,8 +231,9 @@ test("último treino mostra destaque da sessão e melhor atleta ocupa um card in
   const latest = html.split(/class="panel collapsible-panel[^"]* last-training-panel"/)[1].split('</section>')[0];
   assert.match(latest, /02\/10\/2026/);
   assert.match(latest, /Treino recente/);
-  assert.match(latest, /Melhores do treino/);
-  assert.match(latest, /<span>Bruno<\/span><strong>9,0\/10<\/strong>/);
+  assert.match(latest, /Destaques do treino/);
+  assert.match(latest, /<span>Bruno<\/span><small>Ala<\/small>[\s\S]*?<strong>9,0\/10<\/strong>/);
+  assert.match(latest, /style="width:90%"/);
   assert.match(latest, /8,5\/10/);
   assert.doesNotMatch(latest, /Destaque da equipe|Melhor atleta|<strong>Ana<\/strong>/);
   const best = html.split('class="panel best-athlete-panel"')[1].split('</section>')[0];
@@ -246,12 +244,15 @@ test("último treino mostra destaque da sessão e melhor atleta ocupa um card in
   assert.match(html, /Desempenho médio<\/p><strong>7,3\/10/);
   assert.equal((html.match(/>Período<select/g) || []).length, 1);
   assert.match(html, /class="team-home__grid"/);
+  assert.match(html, /Média mais recente<\/dt><dd>8,5\/10/);
+  assert.match(html, /Variação no período<\/dt><dd>\+2,5 pts/);
+  assert.match(html, /Treinos analisados<\/dt><dd>2</);
   const headingControls = [...html.matchAll(/<button[^>]*class="collapsible-panel__heading-toggle"[\s\S]*?<\/button>/g)].map((match) => match[0]);
   assert.equal(headingControls.length, 0, "No desktop os títulos do treinador são estáticos");
   assert.doesNotMatch(html, /Retrair|Expandir|collapsible-panel__toggle"/);
   const empty = render(TeamHome, { team, state: { ...state, trainings: [{ id: "3", date: "2026-10-03", teamId: "t", athletes: { a: null } }] } });
   assert.match(empty, /Não avaliado/);
-  assert.doesNotMatch(empty, /Melhores do treino/);
+  assert.doesNotMatch(empty, /Destaques do treino/);
   assert.match(empty, /Ainda não há avaliações suficientes/);
 });
 
@@ -331,7 +332,9 @@ test("revisão inicia em 5, mantém pendências explícitas e oculta avaliação
   const html = render(TrainingReview, props);
   assert.equal((html.match(/value="5"/g) || []).length, 4);
   assert.match(html, /Atletas avaliados/);
-  assert.match(html, /Notas iniciais: 5/);
+  assert.doesNotMatch(html, /Notas iniciais: 5/);
+  assert.match(html, /role="combobox"/);
+  assert.match(html, /Somente pendentes/);
   assert.match(html, /Estatísticas do goleiro/);
   assert.match(html, /button[^>]*disabled/);
   assert.match(html, /Salvar e próximo atleta/);

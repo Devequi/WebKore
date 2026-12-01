@@ -1,4 +1,5 @@
 import { CardGrid } from "../../components/ui/CardGrid.jsx";
+import { ChevronDown } from "lucide-react";
 import { normalizeModality, getTeamCriteria } from "../../../shared/criteria.js";
 import { criteriaFor, positionRankings } from "../../../shared/evaluations.js";
 import { GoalkeeperSummary } from "../evaluations/PositionEvaluation.jsx";
@@ -25,9 +26,12 @@ const numberLabel = (value) => value.toLocaleString("pt-BR", { maximumFractionDi
 function ScoreRows({ athletes }) {
   return <ol className="team-home__score-list">
     {athletes.map((athlete) => <li key={athlete.id}>
-      <span>{athlete.name}</span>
-      {athlete.roleLabel && <small>{athlete.roleLabel}</small>}
-      <strong>{scoreLabel(athlete.score)}</strong>
+      <div className="last-training__athlete"><span>{athlete.name}</span>
+        {athlete.roleLabel && <small>{athlete.roleLabel}</small>}
+      </div>
+      <div className="last-training__score"><strong>{scoreLabel(athlete.score)}</strong>
+        <span aria-hidden="true"><i style={{ width: `${athlete.score * 10}%` }} /></span>
+      </div>
     </li>)}
   </ol>;
 }
@@ -40,22 +44,23 @@ function LastTraining({ training, highlights, onOpenTraining }) {
     </button>}>
     {training ? <>
       <div className="team-home__session">
-        <strong>{training.title || training.type}</strong>
+        <strong>{training.type || training.title}</strong>
+        {training.title && training.type && training.title !== training.type && <span>{training.title}</span>}
         <time dateTime={training.date}>{formatDate(training.date)}</time>
       </div>
       <dl className="team-home__session-stats">
-        <div><dt>Presença</dt><dd>{stats.presenceAverage === null ? "—" : percent(stats.presenceAverage)}</dd></div>
+        <div><dt>Presença</dt><dd data-full={stats.presenceAverage === 100 || undefined}>{stats.presenceAverage === null ? "—" : percent(stats.presenceAverage)}</dd></div>
         <div><dt>Participantes</dt><dd>{stats.recordCount ? `${stats.presentCount}/${stats.recordCount}` : "—"}</dd></div>
-        {stats.averageScore === null
-          ? <div className="team-home__missing-score"><dt>Não avaliado</dt><dd hidden>—</dd></div>
-          : <div><dt>Média</dt><dd>{scoreLabel(stats.averageScore)}</dd></div>}
+        <div><dt>Média geral</dt><dd className={stats.averageScore === null ? "last-training__unrated" : "last-training__average"}>
+          {stats.averageScore === null ? "Não avaliado" : scoreLabel(stats.averageScore)}
+        </dd></div>
       </dl>
       {highlights.length > 0 && <div className="team-home__highlights">
-        <h3>Melhores do treino</h3>
+        <h3>Destaques do treino</h3>
         <ScoreRows athletes={highlights} />
       </div>}
       {training.description && <details className="team-home__details">
-        <summary>Descrição do treino</summary>
+        <summary>Descrição do treino<ChevronDown size={15} aria-hidden="true" /></summary>
         <p>{training.description}</p>
       </details>}
     </> : <p className="empty-content">Nenhum treino registrado.</p>}
@@ -124,7 +129,7 @@ export function TeamHome({ state, team, onOpenTraining }) {
   const highlights = sessionRankings ? roles.flatMap(({ id, label }) => {
     const leader = sessionRankings[id][0];
     return leader ? [{ ...leader, id, roleLabel: id === "GOALKEEPER" ? "Goleiro" : label }] : [];
-  }) : highlight ? [highlight] : [];
+  }) : highlight ? [{ ...highlight, roleLabel: last.athletes[highlight.id]?.position || highlight.position }] : [];
   const rankings = futsal ? stats.rankings ?? positionRankings(athletes, trainings) : null;
 
   return <div className="page-stack coach-experience team-home">

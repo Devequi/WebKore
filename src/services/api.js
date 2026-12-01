@@ -4,10 +4,11 @@ export { getAuthToken, setAuthToken } from "./storage.js";
 const API_BASE_URL = import.meta.env?.VITE_API_URL || (import.meta.env?.PROD ? "/api" : "http://localhost:3333/api");
 
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, fieldErrors) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.fieldErrors = fieldErrors;
   }
 }
 
@@ -48,7 +49,7 @@ async function request(path, options = {}) {
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new ApiError(data?.message || "Erro ao comunicar com a API.", response.status);
+    throw new ApiError(data?.message || "Erro ao comunicar com a API.", response.status, data?.errors);
   }
 
   if (data === null) throw new ApiError("O servidor retornou uma resposta inválida. Tente novamente.", 502);

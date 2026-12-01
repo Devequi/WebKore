@@ -99,6 +99,9 @@ export async function openTraining(page, fixture, training) {
   await expect(page.getByRole('heading', { name: '3. Avaliação individual', exact: true })).toBeVisible();
 }
 export async function selectAthlete(page, name) {
-  await page.getByLabel('Selecionar atleta').selectOption({ label: name });
-  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  const picker = page.getByRole('combobox', { name: 'Selecionar atleta' });
+  await picker.click();
+  await picker.fill(name);
+  await page.getByRole('option').filter({ has: page.getByText(name, { exact: true }) }).click();
+  await expect(picker).toHaveValue(name);
 }

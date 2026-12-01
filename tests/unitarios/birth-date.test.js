@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { calculateAge, formatAge, isDateOnly, todayDateOnly, validateBirthDate } from "../../shared/birthDate.js";
 import { birthDate as databaseBirthDate } from "../../server/src/lib/validation.js";
+import { managedBirthDate } from "../../shared/managedAthlete.js";
 import { toPublicUser, toClientTeam } from "../../server/src/lib/serializers.js";
 import { publicUserSelect } from "../../server/src/auth/access.js";
 
@@ -50,4 +51,11 @@ test("data civil usa São Paulo; Prisma recebe UTC e o JSON mantém o mesmo dia"
   assert.equal(toPublicUser({ ...athlete, birthDate: undefined }).birthDate, null);
   assert.equal(publicUserSelect.birthDate, true);
   assert.equal(toPublicUser(athlete).age, undefined);
+});
+test("cadastro manual verifica nascimento civil e idade máxima no aniversário", () => {
+  const today = "2026-12-01";
+  for (const value of ["0009-01-01", "2025-02-29", "2026-12-02", "1900-12-01"]) {
+    assert.throws(() => managedBirthDate(value, today));
+  }
+  assert.equal(managedBirthDate("1900-12-02", today), "1900-12-02");
 });

@@ -195,10 +195,12 @@ try {
       }
       await api.deleteTeam(futsalTeam.id);
       await request("/teams/join", "POST", { code: ` ${team.code.toLowerCase()} ` }, athlete.token, 201);
-      membership = await api.updateMembership(team.id, athlete.user.id, { position: "Ponteiro" });
-      assert.equal(membership.position, "Ponteiro");
-      membership = await api.updateMembership(team.id, athlete.user.id, { position: "" });
-      assert.equal(membership.position, null);
+      await api.respondRequest(team.id, athlete.user.id, "approved");
+      membership = await api.updateMembership(team.id, athlete.user.id, { position: "Atacante" });
+      assert.equal(membership.position, "Atacante");
+      for (const position of ["Ponteiro", ""]) {
+        await request(`/teams/${team.id}/athletes/${athlete.user.id}`, "PATCH", { position }, validToken, 400);
+      }
       await api.respondRequest(team.id, athlete.user.id, "rejected");
       assert.equal((await request("/teams/join", "POST", { code: team.code }, athlete.token, 201)).status, "pending");
       assert.equal((await request("/teams/join", "POST", { code: team.code }, athlete.token, 201)).status, "pending");

@@ -4,7 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { isPanelSurfaceClick } from "./panelInteraction.js";
 import "./CollapsiblePanel.css";
 
-export function CollapsiblePanel({ title, icon: Icon, eyebrow, children, actions, className = "", headingClassName = "", initialOpen = true, collapseMode = "always" }) {
+export function CollapsiblePanel({ title, subtitle, icon: Icon, eyebrow, children, actions, className = "", headingClassName = "", initialOpen = true, collapseMode = "always" }) {
   const mobile = useMobileCards();
   const interactive = collapseMode === "always" || collapseMode === "mobile" && mobile;
   const [expanded, setOpen] = useState(initialOpen);
@@ -29,7 +29,7 @@ export function CollapsiblePanel({ title, icon: Icon, eyebrow, children, actions
           {identity}
           <ChevronDown size={18} aria-hidden="true" />
         </button> : identity}
-      </h2></div>
+      </h2>{open && subtitle && <p>{subtitle}</p>}</div>
       {open && actions && <div className="collapsible-panel__actions">
         {actions}
       </div>}

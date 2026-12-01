@@ -15,9 +15,9 @@ export const chartLegend = { iconType: "plainline", wrapperStyle: { color: "var(
 export const chartTooltip = { cursor: { stroke: "var(--line-strong)" }, isAnimationActive: false,
   wrapperStyle: { outline: "none", zIndex: 2 } };
 
-export function EvaluationGradient({ id, color }) {
+export function EvaluationGradient({ id, color, team }) {
   return <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0%" stopColor={color} stopOpacity={0.25} />
-    <stop offset="100%" stopColor={color} stopOpacity={0.02} />
+    <stop offset="0%" stopColor={color} stopOpacity={team ? 0.34 : 0.25} />
+    <stop offset="100%" stopColor={color} stopOpacity={team ? 0 : 0.02} />
   </linearGradient>;
 }

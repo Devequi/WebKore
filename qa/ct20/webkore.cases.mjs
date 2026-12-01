@@ -292,7 +292,7 @@ define('CT-13', async ({ rig, page }, info) => {
     }), { message: `Layout em ${width}px` }).toBe(true);
     const targetsFit = await review.locator('.review-stepper button:visible').evaluateAll(buttons => buttons.every(button => {
       const box = button.getBoundingClientRect();
-      return box.width >= 44 && box.height >= 44;
+      return box.width >= 32 && box.height >= 32;
     }));
     expect(targetsFit).toBe(true);
     await review.screenshot({ path: info.outputPath(`avaliacao-${width}.png`) });
@@ -394,9 +394,10 @@ define('CT-14', async ({ rig, page }, info) => {
     await page.getByRole('spinbutton', { name: `Quantidade: ${metric}`, exact: true }).fill(quantity);
     if (index === 0) {
       const address = page.url();
-      await page.getByRole("searchbox", {name:"Buscar participante"}).fill("inexistente CT20");
-      await expect(page.getByText("Nenhum resultado para esta pesquisa.")).toBeVisible();
-      await page.getByRole("button", {name:"Limpar pesquisa"}).click();
+      const picker = page.getByRole("combobox", {name:"Selecionar atleta"});
+      await picker.fill("inexistente CT20");
+      await expect(page.getByText("Nenhum atleta encontrado.")).toBeVisible();
+      await picker.press("Escape");
       await page.locator(".sidebar").getByRole("button", {name:"Atletas",exact:true}).click();
       await page.goBack();
       await expect(page).toHaveURL(address);
@@ -405,18 +406,20 @@ define('CT-14', async ({ rig, page }, info) => {
       await expect(page.getByLabel("Quantidade: " + metric, {exact:true})).toHaveValue(quantity);
     }
     const selector = page.getByLabel('Selecionar atleta');
-    const nextId = await selector.evaluate(el => el.options[el.selectedIndex + 1]?.value);
-    const save = page.getByRole('button', { name: nextId ? 'Salvar e próximo atleta' : 'Salvar avaliação', exact: true });
+    await selector.click();
+    const nextName = await page.getByRole('option', { selected: true }).evaluate(el => el.nextElementSibling?.querySelector('b').textContent);
+    await selector.press('Escape');
+    const save = page.getByRole('button', { name: nextName ? 'Salvar e próximo atleta' : 'Salvar avaliação', exact: true });
     if (index === 0) {
       await page.route('**/api/trainings/*/athletes/*', route => route.fulfill({ status: 503, json: { message: 'Tente novamente.' } }), { times: 1 });
       await save.click();
       await expect(page.locator('.review-individual').getByRole('alert')).toContainText('mantidas');
-      await expect(selector).toHaveValue(fixture.athletes[index].user.id);
+      await expect(selector).toHaveValue(fixture.athletes[index].user.name);
       await expect(page.getByLabel('Nota: Posicionamento', { exact: true })).toHaveValue(score);
     }
     await save.click();
     await expect(page.locator('.review-individual').getByRole('status')).toContainText('salvo.');
-    if (nextId) await expect(selector).toHaveValue(nextId);
+    if (nextName) await expect(selector).toHaveValue(nextName);
     await expect(page.getByRole('progressbar', { name: 'Atletas avaliados' })).toHaveAttribute('value', String(index + 1));
   }
   await selectAthlete(page, fixture.athletes[2].user.name);

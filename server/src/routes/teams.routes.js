@@ -8,6 +8,7 @@ import { coachIdentitySelect, teamRelations, visibleTeams } from "../auth/access
 import { normalizeStatus, toClientMembership, toClientTeam } from "../lib/serializers.js";
 import { criteriaError, defaultQualitativeCriteria, getTeamCriteria, metricCatalog, normalizeModality } from "../../../shared/criteria.js";
 import { membershipPatch, normalizeTeamCode } from "../../../shared/contracts.js";
+import { managedAthleteErrors, managedBirthDate } from "../../../shared/managedAthlete.js";
 import { birthDate, email, date as validateUpdatedAt, HttpError, sendError, text, validateParam } from "../lib/validation.js";
 
 export const teamsRouter = Router();
@@ -20,6 +21,8 @@ teamsRouter.post("/:teamId/managed", async (request, response) => {
   try {
     if (request.user.role !== "COACH") throw new HttpError(403, "Apenas o treinador pode cadastrar atletas.");
     const team = await prisma.team.findFirstOrThrow({ where: { id: request.params.teamId, coachId: request.user.id } });
+    const errors = managedAthleteErrors(request.body ?? {}, team.modality);
+    if (Object.keys(errors).length) return response.status(400).json({ message: Object.values(errors)[0], errors });
     const localName = text(request.body.name, "Nome completo");
     const localBirthDate = birthDate(request.body.birthDate);
     let fields;
@@ -428,7 +431,10 @@ teamsRouter.patch("/:teamId/athletes/:athleteId", async (request, response) => {
     if (request.body.name !== undefined || request.body.birthDate !== undefined) {
       if (profile.athleteId) throw new HttpError(400, "Os dados pessoais desta conta são editados pelo atleta.");
       if (request.body.name !== undefined) data.localName = text(request.body.name, "Nome completo");
-      if (request.body.birthDate !== undefined) data.localBirthDate = birthDate(request.body.birthDate);
+      if (request.body.birthDate !== undefined) {
+        try { data.localBirthDate = birthDate(managedBirthDate(request.body.birthDate)); }
+        catch (error) { throw new HttpError(400, error.message); }
+      }
     }
     const membership = await prisma.membership.update({ where: { id: profile.id, athleteId: profile.athleteId,
       status: "APPROVED", team: { coachId: request.user.id } }, data });

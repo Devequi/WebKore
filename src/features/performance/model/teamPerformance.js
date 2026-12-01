@@ -30,6 +30,8 @@ export function teamPerformance(trainings, teamId, role) {
       }
     }
     return { trainingId: training.id, date: training.date, title: training.title || null, type: training.type,
+      evaluatedAthletes: trainingScores.length,
+      criterionCounts: Object.fromEntries([...ratings].map(([name, values]) => [name, values.length])),
       averageScore: trainingScores.length ? average(trainingScores) : null,
       ratings: Object.fromEntries([...ratings].map(([name, values]) => [name, average(values)])) };
   });
