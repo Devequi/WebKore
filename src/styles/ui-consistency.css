@@ -58,11 +58,6 @@ html:has(dialog:is(.confirm-dialog, .athlete-training-dialog)[open]) { overflow:
 .athlete-loading > p { font-size: var(--text-sm); }
 
 @media (max-width: 1059px) {
-  .lobby-page.team-lobby:has(> .mobile-app-header) {
-    --lobby-gutter: clamp(.75rem, 3vw, 1.5rem);
-    padding-inline: var(--lobby-gutter);
-    gap: clamp(1rem, 2.5vw, 1.5rem);
-  }
   .app-shell .topbar { gap: var(--space-sm); padding-block: var(--space-xs); }
   .app-shell .topbar h1 { line-height: 1.2; }
 }

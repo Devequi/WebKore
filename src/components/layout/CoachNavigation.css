@@ -34,7 +34,7 @@
   .app-shell.app-shell--sidebar-collapsed { grid-template-columns: 72px minmax(0, 1fr); }
   .sidebar.coach-navigation { position: sticky; height: 100dvh; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 1rem; padding: 1rem .75rem; border-right: 1px solid var(--line); overflow: visible; transition: none; }
   .sidebar.coach-navigation .nav-list { overflow-y: auto; overflow-x: hidden; }
-  .app-shell--sidebar-collapsed .sidebar { grid-template-rows: auto minmax(0, 1fr) auto; padding-inline: .5rem; }
+  .app-shell--sidebar-collapsed .sidebar { grid-template-rows: auto auto minmax(0, 1fr) auto; padding-inline: .5rem; }
   .app-shell--sidebar-collapsed .sidebar-heading { flex-direction: column; }
   .app-shell--sidebar-collapsed .sidebar-brand { flex: none; width: 100%; }
   .app-shell--sidebar-collapsed .sidebar-brand { justify-content: center; }
@@ -47,3 +47,5 @@
   .coach-navigation .sidebar-brand { width: 100%; }
   .coach-navigation .nav-list { overflow: visible; }
 }
+
+.sidebar-context { display: grid; gap: var(--space-xs); }

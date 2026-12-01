@@ -1,4 +1,8 @@
-import { Plus, UserRound } from "lucide-react";
+import { AuthenticatedContent } from "../../components/layout/AuthenticatedContent.jsx";
+import { Pagination, SearchInput } from "../../components/ui/ListControls.jsx";
+import { usePaginatedList } from "../../hooks/usePaginatedList.js";
+import { byName, teamFields } from "../../utils/pagination.js";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useConfirmation } from "../../components/ui/ConfirmDialog.jsx";
 import { PublicHeader } from "../../components/layout/PublicHeader.jsx";
@@ -8,7 +12,7 @@ import "./AthleteLobby.css";
 import "./LobbyLayout.css";
 
 export function AthleteLobby({
-  header, selectedId,
+  selectedId,
   actions,
   currentUser,
   onLogout,
@@ -34,10 +38,15 @@ export function AthleteLobby({
     finally { setPending(false); }
   }
 
+  const list = usePaginatedList(teams, { fields: teamFields, compare: byName, size: 6 });
+
+  const requests = (state.memberships || []).filter(link => link.athleteId === currentUser.id && link.status !== "approved")
+    .map(link => ({ ...link, id:link.teamId, name:state.teams?.find(team => team.id === link.teamId)?.name || "Equipe" }));
+  const requestList = usePaginatedList(requests, { compare:byName });
   return (
-    <main className="lobby-page team-lobby athlete-lobby">
+    <AuthenticatedContent className="lobby-page team-lobby athlete-lobby">
       {confirmation}
-      {header || <PublicHeader onLogout={onLogout} />}
+      <PublicHeader onLogout={onLogout} onProfile={onProfile} />
 
       <section className="lobby-hero">
         <div>
@@ -45,15 +54,8 @@ export function AthleteLobby({
             Olá, {currentUser?.name || "Atleta"}
           </h1>
 
-          <p>
-            Escolha uma equipe aprovada para acompanhar presença,
-            desempenho e histórico.
-          </p>
         </div>
 
-        <div className="lobby-actions">
-          <Button icon={UserRound} onClick={onProfile} type="button" variant="ghost">Meu perfil</Button>
-        </div>
       </section>
 
       <section className="lobby-join" aria-labelledby="athlete-join-title">
@@ -69,8 +71,9 @@ export function AthleteLobby({
       </section>
 
       <section className="lobby-teams" aria-labelledby="athlete-teams-title">
-      <div className="lobby-section-heading"><h2 id="athlete-teams-title">Minhas equipes</h2></div>
+      <div className="lobby-section-heading"><h2 id="athlete-teams-title">Minhas equipes ({teams.length})</h2></div>
       {feedback && <p className={`form-feedback form-feedback--${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p>}
+      {!!teams.length && <SearchInput list={list} label="Buscar equipe" />}
       {teams.length === 0 ? (
         <EmptyState
           title="Nenhuma equipe aprovada"
@@ -78,7 +81,7 @@ export function AthleteLobby({
         />
       ) : (
         <div className="team-card-grid">
-          {teams.map((team) => {
+          {list.items.map((team) => {
             const treinador = state.users.find(
               (user) => user.id === team.coachId
             );
@@ -116,8 +119,12 @@ export function AthleteLobby({
           })}
         </div>
       )}
+      <Pagination list={list} />
       </section>
-    {(state.memberships || []).filter(m => m.athleteId === currentUser.id && m.status !== "approved").map(m => <p key={m.teamId} className="panel">{state.teams.find(t => t.id === m.teamId)?.name} · {m.status === "pending" ? "Aguardando aprovação" : "Solicitação recusada"}</p>)}
-    </main>
+      {!!requests.length && <section className="page-stack"><h2>Solicitações de entrada</h2>
+        <SearchInput list={requestList} label="Buscar solicitação por equipe" />
+        {requestList.items.map(link => <p key={link.teamId}>{link.name} · {link.status === "pending" ? "Aguardando aprovação" : "Solicitação recusada"}</p>)}
+        <Pagination list={requestList} /></section>}
+    </AuthenticatedContent>
   );
 }

@@ -5,6 +5,7 @@ import { Crosshair, Goal, Send, Shield, ShieldCheck } from "lucide-react";
 import { Button } from "../../components/ui/Button.jsx";
 import { KpiCard } from "../../components/ui/KpiCard.jsx";
 import { CollapsiblePanel } from "../../components/ui/CollapsiblePanel.jsx";
+import { MobileFormDetails } from "../../components/ui/MobileFormDetails.jsx";
 import { aggregateGoalkeeperStats, goalkeeperFields, profileFor, criteriaFor, criterionKinds, evaluationProfiles, PROFILE_VERSION, validateTypedCriteria, validateGoalkeeperStats, weightedEvaluation, arithmeticEvaluation, initialRatings } from "../../../shared/evaluations.js";
 import { scoreLabel } from "../performance/model/athletePerformance.js";
 import { positionMeasurements } from "../performance/model/teamPerformance.js";
@@ -25,14 +26,14 @@ export function GoalkeeperSummary({ records, compact = false, initialOpen = true
       value={format ? format(stats[key]) : stats[key] ?? "Sem dados"}
       detail={trainingCoverage(stats.coverage.byIndicator[key], stats.coverage.total)} />)}
   </CardGrid>;
-  return compact ? metrics : <CollapsiblePanel title="Estatísticas de goleiro" initialOpen={initialOpen}>{metrics}</CollapsiblePanel>;
+  return compact ? metrics : <CollapsiblePanel collapseMode="mobile" title="Estatísticas de goleiro" initialOpen={initialOpen}>{metrics}</CollapsiblePanel>;
 }
 
 export function OutfieldSummary({ team, records, initialOpen = true }) {
   const criteria = criteriaFor(team, "OUTFIELD", "QUANTITATIVE") || [];
   const measurements = positionMeasurements(records, "OUTFIELD", criteria);
 
-  return <CollapsiblePanel title="Estatísticas de linha" initialOpen={initialOpen}>
+  return <CollapsiblePanel collapseMode="mobile" title="Estatísticas de linha" initialOpen={initialOpen}>
     {measurements.length ? <CardGrid className="position-metrics" layout="metrics">
       {measurements.map(({ id, label, value, validTrainings, totalTrainings }) => <KpiCard key={id} icon={Crosshair} label={label}
         value={value?.toLocaleString("pt-BR") ?? "Sem dados"} detail={trainingCoverage(validTrainings, totalTrainings)} />)}
@@ -89,22 +90,22 @@ export function PositionEvaluationEditor({ record, team, onSave, hideRatings = f
           onChange={(event) => setRatings((current) => ({ ...current, [item.name]: event.target.value === "" ? undefined : Number(event.target.value) }))} />
       </label>)}</div><p aria-live="polite">Nota final: {scoreLabel(preview)}</p><Button type="submit">Salvar avaliação</Button>
     </fieldset></form>}
-    {record.role === "GOALKEEPER" && <details><summary>Estatísticas do goleiro (opcionais)</summary>
+    {record.role === "GOALKEEPER" && <MobileFormDetails title="Estatísticas do goleiro (opcionais)">
       <p className="form-hint">Preencha apenas ações observadas. Em branco significa não informado. Finalizações no alvo = defesas + gols sofridos.</p>
       <form onSubmit={(event) => save(event, "stats")}><fieldset disabled={disabled || saving} className="athlete-profile-fields"><div className="metric-grid">
         {Object.entries(goalkeeperFields).map(([key, label]) => <label key={key}>{label}<input type="number" min="0" max="2147483647" step="1" value={statValues[key] ?? ""}
           onChange={(event) => changeStats({ ...stats, [key]: event.target.value === "" ? null : Number(event.target.value) })} /></label>)}
       </div><Button type="submit" disabled={!Object.keys(stats).length}>Salvar estatísticas</Button></fieldset></form>
-    </details>}
-    {metricNames.length > 0 && (record.role === "OUTFIELD" || hideRatings && storedMetrics.length > 0) && <details>
-      <summary>{futsal && record.role === "OUTFIELD" ? "Estatísticas de linha" : "Estatísticas esportivas"}</summary>
+    </MobileFormDetails>}
+    {metricNames.length > 0 && (record.role === "OUTFIELD" || hideRatings && storedMetrics.length > 0) && <MobileFormDetails
+      title={futsal && record.role === "OUTFIELD" ? "Estatísticas de linha" : "Estatísticas esportivas"}>
       <form onSubmit={(event) => save(event, "metrics")}>
         <fieldset disabled={disabled || saving} className="athlete-profile-fields"><div className="metric-grid">{metricNames.map((name) => <label key={name}>{name}
           <input type="number" min="0" max="2147483647" step="1" value={Object.hasOwn(metricValues, name) ? metricValues[name] ?? "" : ""}
             onChange={(event) => changeMetrics({ ...metrics, [name]: event.target.value === "" ? null : Number(event.target.value) })} />
         </label>)}</div><Button type="submit" disabled={!Object.keys(metrics).length}>Salvar estatísticas</Button></fieldset>
       </form>
-    </details>}
+    </MobileFormDetails>}
     {message && <p role={message === "Dados salvos." ? "status" : "alert"} className={`form-feedback form-feedback--${message === "Dados salvos." ? "success" : "error"}`}>{message}</p>}
   </div>;
 }
@@ -134,13 +135,13 @@ export function PositionProfileSettings({ team, actions }) {
       {evaluationProfiles.map(([role, label]) => <Button key={role} type="button" variant={selected === role ? "primary" : "secondary"} disabled={saving}
         aria-pressed={selected === role} onClick={() => setSelected(role)}>{label}</Button>)}
     </div>
-    <p className="form-hint">Ala, pivô e fixo usam o perfil de Linha. Goleiros usam um perfil próprio. Notas e contagens são registradas separadamente; os treinos antigos mantêm seus critérios.</p>
+    <p className="form-hint">Os treinos antigos mantêm seus critérios.</p>
     <form onSubmit={save}><fieldset disabled={saving} className="athlete-profile-fields"><legend>{evaluationProfiles.find(([role]) => role === selected)[1]}</legend>
       <div className="criteria-grid">{criterionKinds.map(([kind, title]) => {
         const criteria = profile.criteria.filter((item) => item.kind === kind);
         return <section className="criteria-column evaluation-criterion-group" key={kind} aria-label={title}>
           <div className="section-heading"><h3>{title}</h3><span className="athlete-note">{criteria.length}/4</span></div>
-          <p className="form-hint">{kind === "QUALITATIVE" ? "Notas de 0 a 10, inicialmente 5. A média considera somente estas notas." : "Contagens reais, sem limite de 10 e sem participação na média. Em branco significa não informado."}</p>
+          <p className="form-hint">{kind === "QUALITATIVE" ? "Notas de 0 a 10, inicialmente 5. A média considera somente estas notas." : "Sem limite de 10 e sem participação na média."}</p>
           {!criteria.length && <p className="empty-content">Nenhum critério configurado neste grupo.</p>}
           {criteria.map((item, index) => <div className="criterion-row position-criterion" key={item.id}>
             <input aria-label={`${title}: critério ${index + 1}`} value={item.name} required maxLength={191}

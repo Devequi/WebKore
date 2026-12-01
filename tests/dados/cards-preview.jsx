@@ -26,7 +26,7 @@ const mode = new URLSearchParams(location.search).get("mode");
 const noop = () => {};
 const page = mode === "lobby" ? <CoachLobby actions={{}} currentUser={user} state={state} teams={[team]} onProfile={noop} onOpenTeam={noop} onLogout={noop} /> :
   <AppShell activeView={mode === "athlete" ? "athlete-home" : "coach-home"} currentUser={mode === "athlete" ? athletes[0] : user}
-    tabs={[{ id: "coach-home", label: "Dashboard QA", icon: Users }]} onLogoClick={noop} onLogout={noop} setActiveView={noop} team={team}>
+    tabs={[{ id: "coach-home", label: "Dashboard QA", icon: Users }]} onLobby={noop} onLogout={noop} setActiveView={noop} team={team}>
     {mode === "athlete" ? <AthleteDashboard athleteId="qa-line" state={state} team={team} /> : <TeamHome state={state} team={team} onOpenTraining={noop} />}
   </AppShell>;
 createRoot(document.getElementById("root")).render(page);

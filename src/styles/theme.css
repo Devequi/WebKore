@@ -273,11 +273,6 @@ a[href]:hover { color: var(--primary-strong); }
     background: var(--navigation);
   }
 
-  .main-content {
-    width: 100%;
-    max-width: 1680px;
-    padding: var(--space-lg);
-  }
 }
 
 @media (max-width: 640px) {

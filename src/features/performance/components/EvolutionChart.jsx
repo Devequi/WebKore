@@ -14,7 +14,7 @@ function emptyMessage(data, points, criterion) {
   return "Os treinos deste período ainda não possuem avaliações do treinador.";
 }
 
-export function EvolutionChart({ data = [], criteria: suppliedCriteria = [], title = "Minha evolução", dashboard, viewControl, scope, icon, footer, yAxis }) {
+export function EvolutionChart({ data = [], criteria: suppliedCriteria = [], title = "Minha evolução", dashboard, viewControl, scope, icon, footer, yAxis, collapseMode = "mobile" }) {
   const hasWeighted = data.some((point) => ["WEIGHTED", "AVERAGE"].includes(point.evaluationSource));
   const criteria = hasWeighted ? [...new Set(["Nota final", ...suppliedCriteria])] : suppliedCriteria;
   if (hasWeighted) data = data.map((point) => ({ ...point, ratings: { ...point.ratings, "Nota final": ["WEIGHTED", "AVERAGE"].includes(point.evaluationSource) ? point.finalScore : null } }));
@@ -45,7 +45,7 @@ export function EvolutionChart({ data = [], criteria: suppliedCriteria = [], tit
     <option value="">{dashboard ? averageLabel : "Visão geral"}</option>{criteria.map((name) => <option key={name} value={name}>{name}</option>)}
   </select>;
 
-  return <CollapsiblePanel title={title} icon={icon} eyebrow={dashboard ? null : "Avaliações do treinador"} className="chart-panel athlete-evolution"
+  return <CollapsiblePanel collapseMode={collapseMode} title={title} icon={icon} eyebrow={dashboard ? null : "Avaliações do treinador"} className="chart-panel athlete-evolution"
     headingClassName="athlete-evolution__heading" actions={<>
       {(!dashboard || criteria.length > 0) && <label className="athlete-evolution__selector">{dashboard ? "Indicador" : "Visualização"}
         {dashboard ? <span className="team-home__criterion-control">

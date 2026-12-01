@@ -1,3 +1,5 @@
+import { SearchInput, Pagination } from "../../components/ui/ListControls.jsx";
+import { usePaginatedList } from "../../hooks/usePaginatedList.js";
 import { useState } from "react";
 import { Button } from "../../components/ui/Button.jsx";
 import { goalProgress } from "../../../shared/personalGoals.js";
@@ -23,6 +25,9 @@ export function PersonalGoals({ goals, rowsFor, criteria, today, save }) {
   }
   const metric = criteria.find(c => c.id === editing?.metric);
   const active = goals.filter(g => !g.archived), archived = goals.filter(g => g.archived);
+  const options = { fields: goal => [goal.label, goal.deadline], compare: (a, b) => a.label.localeCompare(b.label, "pt-BR") || a.id.localeCompare(b.id) };
+  const activeList = usePaginatedList(active, options);
+  const archivedList = usePaginatedList(archived, options);
   return <div className="page-stack personal-goals">
     {message && <p role="status">{message}</p>}
     <section className="panel page-stack"><h2>Metas pessoais</h2>
@@ -39,9 +44,11 @@ export function PersonalGoals({ goals, rowsFor, criteria, today, save }) {
       </form>}
     </section>
     {!active.length && <p className="panel">Você ainda não tem metas ativas nesta equipe.</p>}
-    {active.map(g => <article key={g.id} className="panel personal-row"><GoalResult goal={g} rows={rowsFor(g)} today={today} />
+    {!!active.length && <SearchInput list={activeList} label="Buscar meta ativa" />}
+    {activeList.items.map(g => <article key={g.id} className="panel personal-row"><GoalResult goal={g} rows={rowsFor(g)} today={today} />
       <div className="personal-actions"><Button variant="ghost" disabled={busy} onClick={() => setEditing({ ...g, metric: criteria.some(c => c.id === g.metric) ? g.metric : "" })}>Editar</Button>
       <Button variant="ghost" disabled={busy} onClick={() => submit(g.id, { archived: true })}>Arquivar</Button></div></article>)}
-    {!!archived.length && <details className="panel"><summary>Arquivadas ({archived.length})</summary>{archived.map(g => <GoalResult key={g.id} goal={g} today={today} rows={rowsFor(g)} />)}</details>}
+    <Pagination list={activeList} />
+    {!!archived.length && <details className="panel"><summary>Arquivadas ({archived.length})</summary><SearchInput list={archivedList} label="Buscar meta arquivada" />{archivedList.items.map(g => <GoalResult key={g.id} goal={g} today={today} rows={rowsFor(g)} />)}<Pagination list={archivedList} /></details>}
   </div>;
 }

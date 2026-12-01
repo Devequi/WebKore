@@ -47,8 +47,21 @@ try {
   loading=false; releaseSession();
   await page.locator('.sidebar').waitFor();
   console.log('PASS restoring session');
-  for(const width of [320,390,768,1059,1060,1366,1440,1920]) {
+  for(const width of [320,360,390,767,768,1024,1059,1060,1280,1366,1440,1920]) {
     await page.setViewportSize({width,height:900}); await goto();
+    const panel = page.locator(".last-training-panel");
+    const toggle = panel.getByRole("button", { name: "Último treino" });
+    if (width < 768) {
+      await toggle.focus();
+      await page.keyboard.press("Enter");
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await page.setViewportSize({width:768,height:900});
+      await expect(toggle).toHaveCount(0);
+      await expect(panel.locator("[inert]")).toHaveCount(0);
+      await page.setViewportSize({width,height:900});
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await toggle.click();
+    } else await expect(toggle).toHaveCount(0);
     if(width>=1060) {
       const sidebar=page.getByRole('complementary',{name:'Menu lateral'});
       assert.deepEqual(await sidebar.locator('.sidebar-group-title').allTextContents(),['Principal','Treinamento','Gerenciamento']);
@@ -88,7 +101,7 @@ try {
       await opener.click();
       await page.screenshot({path:'test-results/sidebar/drawer-'+width+'.png',fullPage:true});
       await dialog.getByRole('button',{name:'Atletas',exact:true}).click();
-      assert.equal(await dialog.isVisible(),false); assert.ok(page.url().endsWith('/coach/teams/A/athletes'));
+      assert.equal(await dialog.isVisible(),false); assert.ok(page.url().endsWith('/treinador/equipes/A/atletas'));
       assert.notEqual(await page.evaluate(()=>getComputedStyle(document.body).overflow),'hidden');
       await opener.click(); await page.keyboard.press('Tab');
       assert.equal(await page.evaluate(()=>document.activeElement.closest('dialog')!==null),true);
@@ -117,28 +130,40 @@ try {
   console.log('PASS long team name without clipping');
   await page.setViewportSize({width:1440,height:900}); await goto();
   const nav=page.locator('aside.sidebar');
-  for(const [label,suffix] of [['Atletas','/athletes'],['Solicitações','/requests'],['Treinos','/trainings'],['Avaliações','/evaluations'],['Configurações','/settings'],['Visão geral','']]) {
+  await nav.getByRole("button",{name:"Treinos",exact:true}).click();
+  await page.getByRole("tab",{name:"Cadastrar treino"}).click();
+  await page.getByLabel("Data",{exact:true}).fill("2026-11-20");
+  await page.locator("form.training-form").getByRole("combobox").selectOption("Coletivo");
+  await page.locator("form.training-form textarea").fill("Transição defensiva");
+  await nav.getByRole("button",{name:"Atletas",exact:true}).click();
+  await page.goBack();
+  await expect(page.locator("form.training-form textarea")).toHaveValue("Transição defensiva");
+  await expect(page.locator("form.training-form").getByRole("combobox")).toHaveValue("Coletivo");
+  await expect(page.getByLabel("Data",{exact:true})).toHaveValue("2026-11-20");
+  await page.goForward();
+  await expect(page.getByRole("heading",{name:"Elenco"})).toBeVisible();
+  for(const [label,suffix] of [['Atletas','/atletas'],['Solicitações','/solicitacoes'],['Treinos','/treinos'],['Avaliações','/avaliacoes'],['Configurações','/configuracoes'],['Visão geral','']]) {
     await nav.getByRole('button',{name:label,exact:true}).click();
-    assert.ok(page.url().endsWith('/coach/teams/A'+suffix));
+    assert.ok(page.url().endsWith('/treinador/equipes/A'+suffix));
     await page.locator('.athlete-loading').waitFor({state:'hidden'});
     await page.reload(); await page.locator('.sidebar').waitFor();
     assert.equal(await page.locator('.sidebar [aria-current="page"]').textContent(),label);
     assert.equal(await page.locator('.sidebar-team strong').textContent(),'Equipe A');
   }
-  await page.getByRole('button',{name:'Trocar equipe: Equipe A'}).click();
-  assert.ok(page.url().endsWith('/coach/teams'));
+  await page.getByRole('button',{name:'Minhas equipes',exact:true}).click();
+  assert.ok(page.url().endsWith('/treinador'));
   await page.locator('.team-card').filter({hasText:'Equipe B'}).getByRole('button',{name:'Gerenciar',exact:true}).click();
-  assert.ok(page.url().endsWith('/coach/teams/B'));
+  assert.ok(page.url().endsWith('/treinador/equipes/B'));
   assert.equal(await page.locator('.sidebar-team strong').textContent(),'Equipe B');
   await page.reload(); await page.locator('.sidebar-team').waitFor();
   assert.equal(await page.locator('.sidebar-team strong').textContent(),'Equipe B');
   await nav.getByRole('button',{name:'Meu Perfil',exact:true}).click(); assert.ok(page.url().endsWith('/perfil'));
   await page.locator('.profile-page').waitFor();
-  await nav.getByRole('button',{name:'Minhas equipes',exact:true}).click(); assert.ok(page.url().endsWith('/coach/teams'));
+  await nav.getByRole('button',{name:'Minhas equipes',exact:true}).click(); assert.ok(page.url().endsWith('/treinador'));
   console.log('PASS all coach routes, reload and existing team-switch flow');
   empty=true; await goto('/perfil');
   assert.equal(await nav.locator('.nav-item').count(),3);
-  assert.equal(await page.locator('.sidebar-team strong').textContent(),'Selecionar equipe');
+  await expect(nav.locator('.sidebar-team')).toHaveCount(0);
   await goto('/coach/teams/A'); await page.getByText('Página indisponível',{exact:true}).waitFor();
   console.log('PASS no team and forbidden team');
   empty=false; role='athlete'; await goto('/athlete/teams/A');
@@ -166,9 +191,10 @@ try {
   await expect(page.getByText(/Goleiro · Perfil de goleiro/)).toBeVisible();
   await nav.getByRole('button',{name:'Meu perfil',exact:true}).click();
   await page.reload();
-  await expect(nav.locator('.sidebar-team strong')).toHaveText('Equipe B');
-  await nav.getByRole('button',{name:'Visão geral'}).click();
-  await expect(page).toHaveURL(/athlete\/teams\/B$/);
+  await expect(nav.locator('.sidebar-team')).toHaveCount(0);
+  await nav.getByRole('button',{name:'Minhas equipes'}).click();
+  await page.locator('.team-card').filter({hasText:'Equipe B'}).getByRole('button',{name:'Acessar dados'}).click();
+  await expect(page).toHaveURL(/atleta\/equipes\/B$/);
   await page.setViewportSize({width:390,height:800});
   await page.getByRole('button',{name:'Abrir menu'}).click();
   await page.getByRole('dialog').getByRole('button',{name:'Meu desempenho'}).click();

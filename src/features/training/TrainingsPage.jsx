@@ -1,6 +1,10 @@
+import { SearchInput, Pagination } from "../../components/ui/ListControls.jsx";
+import { usePaginatedList } from "../../hooks/usePaginatedList.js";
+import { byNewest, trainingFields } from "../../utils/pagination.js";
+import { createTrainingDrafts, draftKey } from "./trainingDrafts.js";
 import { TrainingReview } from "./TrainingReview.jsx";
 import { CalendarPlus, ChevronDown, ChevronUp, Trash2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "../../components/ui/Button.jsx";
 import { useConfirmation } from "../../components/ui/ConfirmDialog.jsx";
 import { EmptyState } from "../../components/ui/EmptyState.jsx";
@@ -15,12 +19,12 @@ import "./TrainingsPage.css";
 export function TrainingsPage({ actions, state, team, initialTrainingId, createMode = false, onNavigateTraining }) {
   const formularioRef = useRef(null);
   const dataRef = useRef(null);
-  const [form, setForm] = useState({
-    date: todayDateOnly(),
-    type: "Misto",
-    description: ""
-  });
-  const [drafts, setDrafts] = useState({});
+  const [fallbackStore] = useState(createTrainingDrafts);
+  const store = actions.trainingDrafts || fallbackStore;
+  const entries = useSyncExternalStore(store.subscribe, store.snapshot, store.snapshot);
+  const formKey = draftKey(team?.id);
+  const form = entries.get(formKey) || { date: todayDateOnly(), type: "Misto", description: "" };
+  const setForm = update => store.put(formKey, update(form));
   const [localTrainingId, setTreinoAberto] = useState(initialTrainingId || null);
   const [localTab, setAba] = useState(createMode ? "add" : "history");
   const treinoAberto = onNavigateTraining ? initialTrainingId || null : localTrainingId;
@@ -41,6 +45,8 @@ export function TrainingsPage({ actions, state, team, initialTrainingId, createM
     });
   }
 
+  const treinos = team ? getTeamTrainings(state, team.id) : [];
+  const list = usePaginatedList(treinos, { compare: byNewest, fields: trainingFields });
   if (!team) {
     return (
       <div className="page-stack">
@@ -49,7 +55,6 @@ export function TrainingsPage({ actions, state, team, initialTrainingId, createM
     );
   }
 
-  const treinos = getTeamTrainings(state, team.id);
   const atletas = getApprovedAthletes(state, team.id);
 
   async function adicionarTreino(event) {
@@ -58,10 +63,10 @@ export function TrainingsPage({ actions, state, team, initialTrainingId, createM
     setFeedback(null);
 
     try {
-      const created = await actions.addTraining({
+      const created = await store.save(formKey, () => actions.addTraining({
         team,
         ...form
-      });
+      }));
       if (created?.id) { if (onNavigateTraining) onNavigateTraining(created.id, "Treino cadastrado."); else { setTreinoAberto(created.id); setAba("history"); } }
     } catch (error) {
       setFeedback({ type: "error", text: error.message || "Não foi possível cadastrar o treino." });
@@ -72,11 +77,6 @@ export function TrainingsPage({ actions, state, team, initialTrainingId, createM
     setSaving(false);
     setFeedback({ type: "success", text: "Treino cadastrado." });
 
-    setForm({
-      date: todayDateOnly(),
-      type: "Misto",
-      description: ""
-    });
   }
 
   function abrirFechar(trainingId) {
@@ -108,7 +108,6 @@ export function TrainingsPage({ actions, state, team, initialTrainingId, createM
     <div className="page-stack">
       {confirmation}
       {initialTrainingId && <Button variant="ghost" onClick={voltarAoHistorico}>Voltar aos treinos</Button>}
-      {initialTrainingId && <p role="status">Detalhes e avaliação do treino</p>}
       {aba === "history" && feedback && <p className={`form-feedback form-feedback--${feedback.type}`}
         role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p>}
       <div aria-label="Visualização dos treinos" className="tabs-header" role="tablist">
@@ -140,7 +139,6 @@ export function TrainingsPage({ actions, state, team, initialTrainingId, createM
           <div className="section-heading">
             <div>
               <h2>Informações do treino</h2>
-              <p className="form-hint">Equipe: {team.name}. Após cadastrar, revise a presença e as notas dos participantes no histórico.</p>
             </div>
           </div>
 
@@ -207,6 +205,8 @@ export function TrainingsPage({ actions, state, team, initialTrainingId, createM
             >
               {saving ? "Cadastrando..." : "Cadastrar treino"}
             </Button>
+            {entries.has(formKey) && <Button type="button" variant="ghost" disabled={saving}
+              onClick={() => store.remove(formKey, entries.get(formKey))}>Descartar rascunho</Button>}
             {!atletas.length && (
               <p className="form-hint">A equipe precisa ter atletas aprovados para cadastrar um treino.</p>
             )}
@@ -230,6 +230,7 @@ export function TrainingsPage({ actions, state, team, initialTrainingId, createM
             </Button>
           </div>
 
+          {!initialTrainingId && !!treinos.length && <SearchInput list={list} label="Buscar treino" />}
           {treinos.length === 0 ? (
             <EmptyState
               title="Sem treinos"
@@ -237,7 +238,7 @@ export function TrainingsPage({ actions, state, team, initialTrainingId, createM
             />
           ) : (
             <div className="accordion-list">
-              {treinos.filter((treino) => !initialTrainingId || treino.id === initialTrainingId).map((treino) => (
+              {(initialTrainingId ? treinos.filter(t => t.id === initialTrainingId) : list.items).map((treino) => (
                 <article
                   className="training-card"
                   key={treino.id}
@@ -282,13 +283,14 @@ export function TrainingsPage({ actions, state, team, initialTrainingId, createM
                       </div>
 
                       <TrainingReview training={treino} athletes={atletas} team={team} actions={actions}
-                        drafts={drafts[treino.id] || {}} setDrafts={(update) => setDrafts((old) => ({ ...old, [treino.id]: update(old[treino.id] || {}) }))} />
+                        store={store} entries={entries} />
                     </div>
                   )}
                 </article>
               ))}
             </div>
           )}
+          {!initialTrainingId && <Pagination list={list} />}
         </section>
       )}
     </div>

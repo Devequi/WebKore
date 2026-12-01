@@ -15,6 +15,7 @@ enum UserRole {
 enum MembershipStatus {
   PENDING
   APPROVED
+  REMOVED
   REJECTED
 }
 
@@ -122,12 +123,15 @@ model Membership {
   goals     PersonalGoal[]
   id        String           @id @default(cuid())
   teamId    String
-  athleteId String
+  athleteId String?
+  localName String?
+  localBirthDate DateTime? @db.Date
+  records TrainingRecord[]
   status    MembershipStatus @default(PENDING)
   number    Int?
   position  String?
   team      Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  athlete   User             @relation(fields: [athleteId], references: [id], onDelete: Cascade)
+  athlete   User?            @relation(fields: [athleteId], references: [id], onDelete: Cascade)
   createdAt DateTime         @default(now())
   updatedAt DateTime         @updatedAt
 
@@ -149,6 +153,8 @@ model Training {
 model TrainingRecord {
   id         String       @id @default(cuid())
   trainingId String
+  membershipId String @default("")
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
   athleteId  String
   present    Boolean      @default(true)
   training   Training     @relation(fields: [trainingId], references: [id], onDelete: Cascade)
@@ -161,6 +167,7 @@ model TrainingRecord {
   measurements TrainingMeasurement[]
   measurementsInitialized Boolean @default(false)
 
+  @@unique([trainingId, membershipId])
   @@unique([trainingId, athleteId])
 }
 

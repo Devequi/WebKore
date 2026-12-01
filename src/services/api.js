@@ -139,6 +139,12 @@ export const api = {
     });
   },
 
+  createManaged(teamId, body) {
+    return request(`/teams/${teamId}/managed`, { method: "POST", body });
+  },
+  linkManaged(teamId, id, email) {
+    return request(`/teams/${teamId}/managed/${id}/link`, { method: "POST", body: { email } });
+  },
   updateMembership(teamId, athleteId, patch) {
     return request(`/teams/${teamId}/athletes/${athleteId}`, {
       method: "PATCH",

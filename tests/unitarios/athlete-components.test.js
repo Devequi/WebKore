@@ -78,12 +78,14 @@ test("lobbies compartilham estrutura ampla, separam criação/entrada e preserva
   assert.match(render(CoachLobby, { teams: [], state, currentUser, actions: {} }), /Nenhuma equipe criada/);
 });
 
-test("gráficos, resumo, histórico e critérios usam clique no card sem controles antigos", () => {
+test("desktop exibe gráficos e resumo abertos e mantém histórico e lista de critérios retráteis", () => {
   const team = { id: "t", name: "Equipe", modality: "Futsal", objectiveCriteria: [], qualitativeCriteria: [] };
   const state = { teams: [team], users: [], memberships: [], trainings: [] };
+  for (const html of [render(EvolutionChart, {}), render(PerformanceSummary, { performance: athletePerformance([], "a") })]) {
+    assert.match(html, /data-collapsed="false"/);
+    assert.doesNotMatch(html, /collapsible-panel--surface|collapsible-panel__heading-toggle|aria-expanded/);
+  }
   const pages = [
-    render(EvolutionChart, {}),
-    render(PerformanceSummary, { performance: athletePerformance([], "a") }),
     render(TrainingHistory, { trainings: [], athleteId: "a" }),
     render(SettingsPage, { view: "evaluations", team, state, currentUser: { id: "c", name: "Treinador", email: "teste@example.invalid" }, actions: {} })
   ];
@@ -146,7 +148,8 @@ test("perfil de linha soma as medidas configuradas do atleta e distingue zero de
     ]
   };
   const html = render(AthletesPage, { team, state, actions: {}, selectedAthleteId: "a" });
-  assert.match(html, /aria-label="Estatísticas de linha" aria-expanded="false"/);
+  assert.match(html, /class="collapsible-panel__title">Estatísticas de linha</);
+  assert.doesNotMatch(html, /aria-label="Estatísticas de linha" aria-expanded/);
   assert.match(html, /<p>Gols<\/p><strong>5<\/strong>/);
   assert.match(html, /<p>Assistências<\/p><strong>0<\/strong>/);
   assert.match(html, /<p>Finalizações<\/p><strong>Sem dados<\/strong>/);
@@ -244,12 +247,7 @@ test("último treino mostra destaque da sessão e melhor atleta ocupa um card in
   assert.equal((html.match(/>Período<select/g) || []).length, 1);
   assert.match(html, /class="team-home__grid"/);
   const headingControls = [...html.matchAll(/<button[^>]*class="collapsible-panel__heading-toggle"[\s\S]*?<\/button>/g)].map((match) => match[0]);
-  assert.equal(headingControls.length, 2);
-  for (const control of headingControls) {
-    assert.match(control, /aria-expanded="true"/);
-    assert.match(control, /aria-controls="[^"]+"/);
-    assert.doesNotMatch(control, /<select|<input|<a\s/);
-  }
+  assert.equal(headingControls.length, 0, "No desktop os títulos do treinador são estáticos");
   assert.doesNotMatch(html, /Retrair|Expandir|collapsible-panel__toggle"/);
   const empty = render(TeamHome, { team, state: { ...state, trainings: [{ id: "3", date: "2026-10-03", teamId: "t", athletes: { a: null } }] } });
   assert.match(empty, /Não avaliado/);
@@ -333,7 +331,7 @@ test("revisão inicia em 5, mantém pendências explícitas e oculta avaliação
   const html = render(TrainingReview, props);
   assert.equal((html.match(/value="5"/g) || []).length, 4);
   assert.match(html, /Atletas avaliados/);
-  assert.match(html, /Ao salvar, você confirma as notas deste atleta/);
+  assert.match(html, /Notas iniciais: 5/);
   assert.match(html, /Estatísticas do goleiro/);
   assert.match(html, /button[^>]*disabled/);
   assert.match(html, /Salvar e próximo atleta/);

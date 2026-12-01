@@ -1,3 +1,6 @@
+import { SearchInput, Pagination } from "../../components/ui/ListControls.jsx";
+import { usePaginatedList } from "../../hooks/usePaginatedList.js";
+import { byNewest, trainingFields } from "../../utils/pagination.js";
 import { configuredMetrics } from "../../../shared/personalGoals.js";
 import { goalkeeperFields, recordScore } from "../../../shared/evaluations.js";
 import { GoalkeeperSummary } from "../evaluations/PositionEvaluation.jsx";
@@ -12,11 +15,14 @@ export function TrainingHistory({ trainings, athleteId, recentLimit = 5, showAll
   const [expanded, setExpanded] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const listId = useId();
+  const list = usePaginatedList(trainings, { compare: byNewest, fields: trainingFields });
+  const full = expanded || Boolean(list.query);
   const selected = trainings.find((training) => training.id === selectedId);
   return <CollapsiblePanel title={expanded ? "Histórico completo" : "Treinos recentes"} eyebrow="Histórico individual"
     className="athlete-history-panel" actions={<span className="athlete-note">{trainings.length} registros</span>}>
     {!trainings.length && <p className="empty-content">Seus treinos aparecerão aqui depois que forem registrados pelo treinador.</p>}
-    <div className="athlete-training-list" id={listId}>{(expanded ? trainings : trainings.slice(0, recentLimit)).map((training) => {
+    {!!trainings.length && <SearchInput list={list} label="Buscar no histórico" />}
+    <div className="athlete-training-list" id={listId}>{(full ? list.items : list.filtered.slice(0, recentLimit)).map((training) => {
       const item = training.athletes[athleteId];
       return <button className="athlete-training-row" type="button" key={training.id} onClick={() => onOpenTraining ? onOpenTraining(training.id) : setSelectedId(training.id)} aria-haspopup={onOpenTraining ? undefined : "dialog"}>
         <div className="athlete-training-heading"><time dateTime={training.date}>{formatDate(training.date)}</time><span className={`athlete-badge ${item.present === false ? "athlete-badge--absent" : ""}`}>{item.present === true ? "Presente" : item.present === false ? "Ausente" : "Presença não informada"}</span></div>
@@ -24,7 +30,8 @@ export function TrainingHistory({ trainings, athleteId, recentLimit = 5, showAll
         <p>{training.description || "Sem descrição."}</p><span className="athlete-note">{ratingEntries(item).length ? "Avaliação registrada" : "Sem avaliação"} · Ver detalhes</span>
       </button>;
     })}</div>
-    {trainings.length > recentLimit && <Button type="button" variant="ghost" aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded(!expanded)}>{expanded ? "Mostrar apenas recentes" : showAllLabel}</Button>}
+    {full && <Pagination list={list} />}
+    {!list.query && trainings.length > recentLimit && <Button type="button" variant="ghost" aria-expanded={expanded} aria-controls={listId} onClick={() => setExpanded(!expanded)}>{expanded ? "Mostrar apenas recentes" : showAllLabel}</Button>}
     <TrainingDetails selected={selected} athleteId={athleteId} onClose={() => setSelectedId(null)} />
   </CollapsiblePanel>;
 }

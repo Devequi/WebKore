@@ -45,7 +45,8 @@ export async function runProfileBrowserChecks(browser, origin, apiBase) {
           await page.screenshot({ path: `tmp/profile-redesign/${role}-${suffix}-${width}.png`, fullPage: true });
         }
       }
-      assert.equal(await page.locator(".profile-password").getAttribute("open"), null);
+      await check(page.getByLabel("Senha atual", { exact: true })).toBeVisible();
+      await check(page.locator(".profile-password > summary")).toBeHidden();
       const history = page.getByRole("button", { name: /^Ver registros/ });
       await check(history).toHaveAttribute("aria-expanded", "false"); await history.click();
       await check(page.getByText("Aceite dos Termos", { exact: true })).toBeVisible();
@@ -53,7 +54,7 @@ export async function runProfileBrowserChecks(browser, origin, apiBase) {
       await check(page.locator(".legal-history")).toContainText(documents[0].version);
       await check(page.locator(".legal-history")).toContainText(/\d{2}:\d{2}:\d{2}/);
       await check(page.getByRole("heading", { name: "Consentimentos opcionais", exact: true })).toHaveCount(0);
-      for (const title of ["Política de Privacidade", "Termos de Uso"]) {
+      for (const { title } of documents.filter(doc => ["PRIVACY", "TERMS"].includes(doc.type))) {
         const opened = context.waitForEvent("page"); await page.getByRole("link", { name: `${title} — ler documento completo`, exact: true }).click();
         const documentPage = await opened; await check(documentPage.getByRole("heading", { name: title, exact: true })).toBeVisible(); await documentPage.close();
       }
@@ -77,7 +78,6 @@ export async function runProfileBrowserChecks(browser, origin, apiBase) {
       const downloadEvent = page.waitForEvent("download"); await page.getByRole("button", { name: "Exportar meus dados", exact: true }).click();
       const download = await downloadEvent, data = JSON.parse(await readFile(await download.path(), "utf8"));
       assert.equal(data.user.id, account.user.id); assert.equal(data.user.email, updatedEmail); assert.equal(data.user.passwordHash, undefined); assert.equal(data.legal.history.length, 2);
-      await page.locator(".profile-password > summary").click();
       await page.getByLabel("Senha atual", { exact: true }).fill("Senha incorreta"); await page.getByLabel("Nova senha", { exact: true }).fill("ChangedProfile123!");
       await page.getByRole("button", { name: "Alterar senha", exact: true }).click(); await check(page.getByRole("alert")).toContainText("senha atual");
       await page.getByLabel("Senha atual", { exact: true }).fill(password); await page.getByRole("button", { name: "Alterar senha", exact: true }).click();

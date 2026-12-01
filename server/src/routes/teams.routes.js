@@ -8,13 +8,51 @@ import { coachIdentitySelect, teamRelations, visibleTeams } from "../auth/access
 import { normalizeStatus, toClientMembership, toClientTeam } from "../lib/serializers.js";
 import { criteriaError, defaultQualitativeCriteria, getTeamCriteria, metricCatalog, normalizeModality } from "../../../shared/criteria.js";
 import { membershipPatch, normalizeTeamCode } from "../../../shared/contracts.js";
-import { date as validateUpdatedAt, HttpError, sendError, text, validateParam } from "../lib/validation.js";
+import { birthDate, email, date as validateUpdatedAt, HttpError, sendError, text, validateParam } from "../lib/validation.js";
 
 export const teamsRouter = Router();
 
 teamsRouter.use(requireAuth);
 teamsRouter.param("teamId", validateParam);
 teamsRouter.param("athleteId", validateParam);
+
+teamsRouter.post("/:teamId/managed", async (request, response) => {
+  try {
+    if (request.user.role !== "COACH") throw new HttpError(403, "Apenas o treinador pode cadastrar atletas.");
+    const team = await prisma.team.findFirstOrThrow({ where: { id: request.params.teamId, coachId: request.user.id } });
+    const localName = text(request.body.name, "Nome completo");
+    const localBirthDate = birthDate(request.body.birthDate);
+    let fields;
+    try { fields = membershipPatch({ number: request.body.number, position: request.body.position ?? "" }, team.modality); }
+    catch (error) { throw new HttpError(400, error.message); }
+    if (fields.number == null) throw new HttpError(400, "Informe o número do uniforme.");
+    const profile = await prisma.membership.create({ data: { teamId: team.id, status: "APPROVED", localName, localBirthDate, ...fields } });
+    return response.status(201).json(toClientMembership(profile));
+  } catch (error) { return sendError(response, error); }
+});
+
+teamsRouter.post("/:teamId/managed/:athleteId/link", async (request, response) => {
+  try {
+    if (request.user.role !== "COACH") throw new HttpError(403, "Apenas o treinador pode vincular atletas.");
+    const { teamId, athleteId: id } = request.params;
+    const targetEmail = email(request.body.email);
+    const profile = await prisma.$transaction(async tx => {
+      const scope = { id, teamId, status: "APPROVED", athleteId: null, team: { coachId: request.user.id } };
+      await tx.membership.findFirstOrThrow({ where: scope });
+      const account = await tx.user.findFirst({ where: { email: targetEmail, role: "ATHLETE" }, select: { id: true } });
+      if (!account) throw new HttpError(404, "Conta de atleta não encontrada para este e-mail.");
+      const existing = await tx.membership.findUnique({ where: { teamId_athleteId: { teamId, athleteId: account.id } },
+        include: { _count: { select: { records: true, goals: true } } } });
+      if (existing) {
+        if (existing.status === "APPROVED" || existing._count.records || existing._count.goals)
+          throw new HttpError(409, "Essa conta já tem perfil ativo ou histórico nesta equipe.");
+        await tx.membership.delete({ where: { id: existing.id } });
+      }
+      return tx.membership.update({ where: scope, data: { athleteId: account.id, localName: null, localBirthDate: null } });
+    }, { isolationLevel: "Serializable" });
+    return response.json(toClientMembership(profile));
+  } catch (error) { return sendError(response, error); }
+});
 
 teamsRouter.get("/", async (request, response) => {
   try {
@@ -118,7 +156,7 @@ teamsRouter.post("/join", async (request, response) => {
     }
 
     await prisma.membership.updateMany({
-      where: { teamId: team.id, athleteId: request.user.id, status: "REJECTED" },
+      where: { teamId: team.id, athleteId: request.user.id, status: { in: ["REJECTED", "REMOVED"] } },
       data: { status: "PENDING" }
     });
     const membership = await prisma.membership.upsert({
@@ -385,16 +423,15 @@ teamsRouter.patch("/:teamId/athletes/:athleteId", async (request, response) => {
     try { data = membershipPatch(request.body, team.modality); }
     catch (error) { throw new HttpError(400, error.message); }
 
-    const membership = await prisma.membership.update({
-      where: {
-        teamId_athleteId: {
-          teamId,
-          athleteId
-        },
-        team: { coachId: request.user.id }
-      },
-      data
-    });
+    const profile = await prisma.membership.findFirstOrThrow({ where: { teamId, status: "APPROVED",
+      OR: [{ athleteId }, { id: athleteId, athleteId: null }] } });
+    if (request.body.name !== undefined || request.body.birthDate !== undefined) {
+      if (profile.athleteId) throw new HttpError(400, "Os dados pessoais desta conta são editados pelo atleta.");
+      if (request.body.name !== undefined) data.localName = text(request.body.name, "Nome completo");
+      if (request.body.birthDate !== undefined) data.localBirthDate = birthDate(request.body.birthDate);
+    }
+    const membership = await prisma.membership.update({ where: { id: profile.id, athleteId: profile.athleteId,
+      status: "APPROVED", team: { coachId: request.user.id } }, data });
 
     return response.json(toClientMembership(membership));
   } catch (error) {
@@ -410,10 +447,11 @@ teamsRouter.delete("/:teamId/athletes/:athleteId", async (request, response) => 
       return response.status(403).json({ message: "Voce nao tem permissao para remover este vinculo." });
     }
 
-    const { count } = await prisma.membership.deleteMany({
+    const { count } = await prisma.membership.updateMany({
+      data: { status: "REMOVED" },
       where: {
         teamId,
-        athleteId,
+        status: { not: "REMOVED" }, OR: [{ athleteId }, ...(request.user.role === "COACH" ? [{ id: athleteId, athleteId: null }] : [])],
         ...(request.user.role === "COACH" ? { team: { coachId: request.user.id } } : {})
       }
     });

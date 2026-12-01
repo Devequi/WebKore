@@ -10,5 +10,5 @@ export function TeamEvolutionChart({ views }) {
   </div>;
   return <EvolutionChart data={view.performance.observations} criteria={view.criteria}
     title={view.id === "overall" ? "Evolução média da equipe" : `Evolução — ${view.label}`}
-    dashboard scope={view.id} viewControl={viewControl} />;
+    collapseMode="mobile" dashboard scope={view.id} viewControl={viewControl} />;
 }

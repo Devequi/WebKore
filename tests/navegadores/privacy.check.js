@@ -4,7 +4,7 @@ import { chromium } from "@playwright/test";
 import { createServer } from "vite";
 import { randomUUID } from "node:crypto";
 
-export async function runLegalBrowserChecks(apiBase, token) {
+export async function runLegalBrowserChecks(apiBase, token, documents) {
   process.env.VITE_API_URL = apiBase;
   const vite = await createServer({ cacheDir: "node_modules/.vite-privacy-qa", optimizeDeps: { entries: ["index.html"], include: ["react", "react-dom/client", "lucide-react", "recharts"] }, server: { host: "127.0.0.1", port: Number(process.env.WEBKORE_PRIVACY_FRONTEND_PORT), strictPort: true, open: false } });
   let browser;
@@ -44,12 +44,12 @@ export async function runLegalBrowserChecks(apiBase, token) {
       assert.equal(await trigger.evaluate(el => el === document.activeElement), true);
       console.log(`PASS browser: modal ${width}px, foco, Escape, ciência separada e rolagem interna`);
       await page.goto(`${origin}/privacidade`);
-      await page.getByRole("heading", { name: "Política de Privacidade", exact: true }).waitFor();
+      await page.getByRole("heading", { name: documents.find(doc => doc.type === "PRIVACY").title, exact: true }).waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.screenshot({ path: `tmp/privacy-qa/policy-${width}.png`, fullPage: true });
     }
     await page.goto(`${origin}/termos`);
-    await page.getByRole("heading", { name: "Termos de Uso", exact: true }).waitFor();
+    await page.getByRole("heading", { name: documents.find(doc => doc.type === "TERMS").title, exact: true }).waitFor();
     await page.evaluate(value => localStorage.setItem("webkore-auth-token-v1", value), token);
     await page.goto(`${origin}/#/perfil`);
     await page.getByRole("tab", { name: "Privacidade e segurança", exact: true }).click();
@@ -77,7 +77,7 @@ export async function runLegalBrowserChecks(apiBase, token) {
     await page.getByRole("checkbox", { name: /Aceito os Termos/ }).check();
     await page.getByRole("button", { name: "Confirmar decisões", exact: true }).click();
     await page.getByRole("button", { name: "Criar conta", exact: true }).click();
-    await page.waitForURL("**/#/athlete/teams");
+    await page.waitForURL("**/#/atleta");
     console.log("PASS browser: cadastro real de criança, validação de decisões e login automático");
     const { runProfileBrowserChecks } = await import("./profile.check.js");
     await runProfileBrowserChecks(browser, origin, apiBase);

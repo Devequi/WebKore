@@ -16,10 +16,11 @@
   margin-inline: auto;
 }
 
+.public-header__actions { margin-inline-start: auto; display: flex; align-items: center; gap: var(--space-xs); }
+.public-header__actions .button { width: auto; }
 .public-header__logout.button {
   width: auto;
   min-height: 40px;
-  margin-left: auto;
   padding: 0.45rem 0.8rem;
   border-radius: var(--radius);
   font-size: 0.85rem;
@@ -66,7 +67,6 @@
   font-size: 1.05rem;
 }
 
-.lobby-actions,
 .team-card__actions,
 .request-card__actions,
 .settings-actions {
@@ -229,35 +229,16 @@
   }
 }
 
-.main-content {
+.authenticated-content {
+  box-sizing: border-box;
   display: grid;
   align-content: start;
-  gap: var(--space-md);
+  gap: var(--content-gap);
   width: 100%;
-  max-width: 1280px;
+  max-width: 105rem;
   min-width: 0;
-  margin: 0 auto;
-  padding: var(--space-md);
-}
-
-@media (max-width: 640px) {
-  .main-content {
-    padding: 0.75rem;
-    gap: 0.75rem;
-  }
-}
-
-@media (min-width: 641px) and (max-width: 768px) {
-  .main-content {
-    padding: var(--space-md);
-    gap: 0.9rem;
-  }
-}
-
-@media (min-width: 769px) and (max-width: 1024px) {
-  .main-content {
-    padding: 1.2rem;
-  }
+  margin-inline: auto;
+  padding: clamp(.75rem, 2vw, 2rem);
 }
 
 .topbar {
@@ -278,34 +259,7 @@
   overflow-wrap: anywhere;
 }
 
-.topbar__actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
 
-.topbar__actions .button {
-  min-height: 36px;
-  padding: 0.4rem 0.7rem;
-}
-
-.topbar__logout {
-  display: none;
-}
-
-@media (max-width: 1059px) {
-  .topbar__logout.button {
-    display: inline-flex;
-    width: 36px;
-    justify-content: center;
-    padding: 0;
-  }
-
-  .topbar__logout span {
-    display: none;
-  }
-}
 
 @media (max-width: 640px) {
   .topbar {

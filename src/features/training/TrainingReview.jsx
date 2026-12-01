@@ -1,6 +1,11 @@
+import { SearchInput, Pagination } from "../../components/ui/ListControls.jsx";
+import { usePaginatedList } from "../../hooks/usePaginatedList.js";
+import { byName } from "../../utils/pagination.js";
+import { draftKey } from "./trainingDrafts.js";
 import { useState, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "../../components/ui/Button.jsx";
+import { MobileFormDetails } from "../../components/ui/MobileFormDetails.jsx";
 import { evaluationRole, goalkeeperFields, recordScore, validateGoalkeeperStats, validateMeasurements } from "../../../shared/evaluations.js";
 import { criterionKey, getTeamCriteria, normalizeModality } from "../../../shared/criteria.js";
 import { evaluationDraft, evaluationProfile, measurementProfile, draftScore } from "../evaluations/evaluationDraft.js";
@@ -13,38 +18,57 @@ const keeperNames = new Map(Object.entries(goalkeeperFields).map(([key, name]) =
 keeperNames.set("defesas", "saves");
 keeperNames.set("reposicoes certas", "accurateDistributions");
 
-export function TrainingReview({ training, athletes, team, actions, drafts, setDrafts }) {
+export function TrainingReview({ training, athletes, team, actions, store, entries, drafts = {} }) {
   const [selected, setSelected] = useState(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null);
   const selector = useRef(null);
   const participants = athletes.filter(athlete => training.athletes[athlete.id]);
+  const list = usePaginatedList(participants, { compare: byName });
+  const index = Math.max(0, list.filtered.findIndex(person => person.id === selected));
+  const athlete = list.filtered[index];
+  const evaluated = participants.filter(({ id }) => training.athletes[id].present !== false && recordScore(training.athletes[id]) !== null).length;
+  const progress = <div className="review-progress"><span>{evaluated} de {participants.length} avaliados</span>
+    <progress aria-label="Atletas avaliados" value={evaluated} max={participants.length || 1} />
+    <span>{participants.length ? Math.round(evaluated / participants.length * 100) : 0}%</span></div>;
+  const participantList = {
+    ...list,
+    search(value) { setSelected(null); setMessage(null); list.search(value); },
+    setPage(page) {
+      setSelected(list.filtered[(page - 1) * list.size]?.id || null);
+      setMessage(null);
+      list.setPage(page);
+    }
+  };
+  const search = <SearchInput list={participantList} label="Buscar participante" disabled={saving} />;
   if (!participants.length) return <p className="empty-content">Nenhum participante disponível.</p>;
-  const index = Math.max(0, participants.findIndex(athlete => athlete.id === selected));
-  const athlete = participants[index];
+  if (!athlete) return <div className="training-review">{search}{progress}<Pagination list={list} /></div>;
   const record = training.athletes[athlete.id];
   const position = record.position || athlete.position;
   const role = record.role || evaluationRole(record.modality, position);
   const profile = evaluationProfile(record, team, athlete);
   const quantitative = measurementProfile(record, team, athlete);
-  const draft = drafts[athlete.id] || evaluationDraft(record, profile);
+  const key = draftKey(team.id, training.id, athlete.id);
+  const entry = entries?.get(key);
+  const revision = JSON.stringify([record.revision || record, profile, quantitative, position]);
+  const conflict = entry && entry.revision !== revision;
+  const draft = (!conflict && entry?.draft) || drafts[athlete.id] || evaluationDraft(record, profile);
   const saved = recordScore(record) !== null;
   const score = draftScore(record, profile, draft.ratings);
-  const evaluated = participants.filter(({ id }) => training.athletes[id].present !== false && recordScore(training.athletes[id]) !== null).length;
-  const percent = Math.round(evaluated / participants.length * 100);
   const stats = { ...record.goalkeeperStats, ...draft.stats };
   const historicalNames = Object.keys(record.metrics || {});
   const metricNames = normalizeModality(record.modality || team.modality) === "Futsal" ? historicalNames :
     [...new Set([...getTeamCriteria(team, "objective"), ...historicalNames])];
   const step = !record.modality || record.evaluationSource === "LEGACY" || !record.role && !evaluationRole(team.modality, position) ? 1 : 0.1;
-  const last = index === participants.length - 1;
+  const last = index === list.total - 1;
 
   function patch(changes) {
     setMessage(null);
-    setDrafts(old => ({ ...old, [athlete.id]: { ...(old[athlete.id] || draft), ...changes } }));
+    store.put(key, { revision, draft: { ...draft, ...changes } });
   }
   function select(id) {
     setSelected(id);
+    list.setPage(Math.floor(list.filtered.findIndex(person => person.id === id) / list.size) + 1);
     setMessage(null);
   }
 
@@ -106,24 +130,22 @@ export function TrainingReview({ training, athletes, team, actions, drafts, setD
         if (draft.metrics) payload.metrics = draft.metrics;
       }
       setSaving(true);
-      await actions.updateTrainingAthlete({ trainingId: training.id, athleteId: athlete.id, patch: payload });
-      setDrafts(old => {
-        const next = { ...old };
-        if (draft.present) delete next[athlete.id];
-        return next;
-      });
+      if (record.revision) payload.expectedRevision = record.revision;
+      await store.save(key, () => actions.updateTrainingAthlete({ trainingId: training.id, athleteId: athlete.id, patch: payload }));
       if (advance) {
-        setSelected(participants[index + 1].id);
+        select(list.filtered[index + 1].id);
         requestAnimationFrame(() => { selector.current?.focus(); selector.current?.scrollIntoView({ block: "center" }); });
       }
       setMessage({ type: "success", text: `Registro de ${athlete.name} salvo.` });
     } catch (error) {
+      if (error.status === 409) await actions.refresh().catch(() => undefined);
       setMessage({ type: "error", text: `${error.message} Suas alterações foram mantidas.` });
     } finally { setSaving(false); }
   }
   const keeper = countCards("keeper");
   const sports = countCards("sports");
   return <div className="training-review">
+    {search}
     <section className="review-information" aria-label="Informações do treino">
       <h3>1. Informações do treino</h3><dl className="review-facts">
         <div><dt>Data</dt><dd>{formatDate(training.date)}</dd></div><div><dt>Tipo</dt><dd>{training.type}</dd></div>
@@ -131,44 +153,44 @@ export function TrainingReview({ training, athletes, team, actions, drafts, setD
       </dl>
     </section>
     <details className="review-roster"><summary>2. Participantes ({participants.length})</summary>
-      <div className="review-roster-list">{participants.map(person => <button type="button" key={person.id} disabled={saving}
+      <div className="review-roster-list">{list.items.map(person => <button type="button" key={person.id} disabled={saving}
         aria-pressed={person.id === athlete.id} onClick={() => { select(person.id); selector.current?.focus(); }}>{person.name}</button>)}</div>
+      <Pagination list={participantList} disabled={saving} />
     </details>
     <section className="review-individual" aria-label="Avaliação individual">
       <header className="review-header"><h3>3. Avaliação individual</h3>
-        <div className="review-progress"><span>{evaluated} de {participants.length} avaliados</span>
-          <progress aria-label="Atletas avaliados" value={evaluated} max={participants.length} /><span>{percent}%</span></div>
+        {progress}
       </header>
       <div className="review-navigation">
-        <button type="button" disabled={saving || index === 0} aria-label="Atleta anterior" onClick={() => select(participants[index-1].id)}><ChevronLeft /></button>
+        <button type="button" disabled={saving || index === 0} aria-label="Atleta anterior" onClick={() => select(list.filtered[index-1].id)}><ChevronLeft /></button>
         <select ref={selector} aria-label="Selecionar atleta" disabled={saving} value={athlete.id} onChange={event => select(event.target.value)}>
-          {participants.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
+          {list.filtered.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
         </select>
-        <button type="button" disabled={saving || last} aria-label="Próximo atleta" onClick={() => select(participants[index+1].id)}><ChevronRight /></button>
+        <button type="button" disabled={saving || last} aria-label="Próximo atleta" onClick={() => select(list.filtered[index+1].id)}><ChevronRight /></button>
       </div>
-      <form onSubmit={save}><fieldset key={athlete.id} disabled={saving} className="review-fields">
+      {conflict && <div role="alert">A avaliação ou os critérios mudaram. Confira os valores atuais antes de editar.
+        <Button type="button" onClick={() => store.remove(key, entry)}>Descartar rascunho anterior</Button></div>}
+      <form onSubmit={save}><fieldset key={athlete.id} disabled={saving || conflict} className="review-fields">
         <div className="review-identity"><div><h4>{athlete.name}</h4><small>{position || "Posição não informada"}</small></div>
-          {(draft.present !== (record.present !== false) || draft.present && (draft.dirty || Object.keys(draft.measurements).length > 0 || draft.stats || draft.metrics)) &&
-            <small className="form-hint">Rascunho em edição</small>}
           <label className="review-checkbox"><input type="checkbox" checked={draft.present} onChange={event => patch({ present: event.target.checked })} />Participou do treino</label>
         </div>
-        {!draft.present ? <p className="form-hint">Atleta ausente. Notas anteriores são preservadas.</p> : <>
+        {!draft.present ? <p className="form-hint">Atleta ausente.</p> : <>
           {!profile ? <p role="status">Defina uma posição válida no cadastro do atleta antes de avaliá-lo.</p> : <section>
             <h4>Avaliações qualitativas</h4>
-            <p className="form-hint">{!profile.length ? "Nenhum critério qualitativo configurado." : saved ? "Revise as notas registradas antes de salvar." : "Cada critério começa com nota 5. Ao salvar, você confirma as notas deste atleta."}
-              {record.evaluationSource === "WEIGHTED" && " Este registro mantém os pesos originais."}</p>
+            {!profile.length ? <p className="form-hint">Nenhum critério configurado.</p> :
+              !saved && <p className="form-hint">Notas iniciais: 5.</p>}
             {!!profile.length && <div className="review-qualitative"><div className="review-ratings">{profile.map(({ name }) =>
               <ReviewNumber key={name} name={name} label={`Nota: ${name}`} rating step={step} value={draft.ratings[name]}
                 onChange={value => patch({ ratings: { ...draft.ratings, [name]: value }, dirty: true })} />)}</div>
               <div className="review-score" aria-live="polite">Média qualitativa<strong>{scoreLabel(score)}</strong></div></div>}
           </section>}
           <section className="review-measures"><h4>Medidas quantitativas</h4>
-            <p className="form-hint">{quantitative.length ? "Registre apenas o que observou. As contagens ficam fora da média qualitativa." : "Nenhuma medida configurada neste perfil."}</p>
+            {!quantitative.length && <p className="form-hint">Nenhuma medida configurada neste perfil.</p>}
             <div className="review-counts">{countCards("measures")}</div></section>
           {[[keeper, "Estatísticas do goleiro (opcionais)"], [sports, role === "OUTFIELD" ? "Estatísticas de linha" : "Estatísticas esportivas"]].map(([cards, title]) => cards.length > 0 &&
-            <details key={athlete.id + title} className="review-extra"><summary>{title}</summary>
-              <p className="form-hint">Em branco significa não informado.{cards === keeper && " Finalizações no alvo correspondem a defesas mais gols sofridos."}</p>
-              <div className="review-counts">{cards}</div></details>)}
+            <MobileFormDetails key={athlete.id + title} className="review-extra" title={title}>
+              <p className="form-hint">Em branco significa não informado.</p>
+              <div className="review-counts">{cards}</div></MobileFormDetails>)}
         </>}
         <div className="review-save-actions">
           <Button type="submit" variant={last ? "primary" : "secondary"}>{saving ? "Salvando…" : "Salvar avaliação"}</Button>

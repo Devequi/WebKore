@@ -45,6 +45,11 @@ try {
   assert.equal(saved.goalkeeperIndicators.exitEfficiency, null);
   assert.equal(training.athletes[line.id].finalScore, 8.5);
   const path = `/trainings/${training.id}/athletes/${keeper.id}`;
+  const current = (await request("/auth/me")).state.trainings.find(item => item.id === training.id).athletes[keeper.id];
+  assert.match(current.revision, /^[a-f0-9]{64}$/);
+  const absent = await request(path, "PATCH", { present:false, expectedRevision:current.revision });
+  await request(path, "PATCH", { present:true, expectedRevision:current.revision }, coach, 409);
+  await request(path, "PATCH", { present:true, expectedRevision:absent.athletes[keeper.id].revision });
   // Changing future profiles and the current position does not alter old evaluation rows.
   const profiles = team.evaluationProfiles.map((profile) => ({ ...profile, criteria: profile.criteria.map((item) => ({ ...item, name: `${item.name} v2` })) }));
   const snapshotBefore = await prisma.evaluation.findUnique({ where: { recordId: saved.id }, include: { criteria: true } });

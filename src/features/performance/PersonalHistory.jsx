@@ -1,3 +1,6 @@
+import { SearchInput, Pagination } from "../../components/ui/ListControls.jsx";
+import { usePaginatedList } from "../../hooks/usePaginatedList.js";
+import { byNewest, trainingFields } from "../../utils/pagination.js";
 import { useState } from "react";
 import { TrainingDetails } from "../training/TrainingHistory.jsx";
 import { Button } from "../../components/ui/Button.jsx";
@@ -22,6 +25,7 @@ export function PersonalHistory({ team, trainings, athlete, today, panel, evalua
       Object.values(r.ratings || {}).some(Number.isFinite));
   }) : trainings, period, today)
     .filter(t => (!date || t.date === date) && (!type || t.type === type) && (!status || presenceLabel(t.athletes[athlete.id].present) === status));
+  const list = usePaginatedList(filtered, { compare: byNewest, fields: trainingFields });
   return <section className="panel page-stack"><h2>{evaluationsOnly ? "Histórico de avaliações" : "Histórico de treinos"}</h2>
     {!evaluationsOnly && <dl className="athlete-facts personal-attendance"><div><dt>Treinos</dt><dd>{trainings.length}</dd></div><div><dt>Presenças</dt><dd>{panel.present}</dd></div>
       <div><dt>Ausências</dt><dd>{panel.absent}</dd></div><div><dt>Frequência</dt><dd>{panel.attendance === null ? "—" : numberLabel(panel.attendance) + "%"}</dd></div></dl>}
@@ -31,8 +35,10 @@ export function PersonalHistory({ team, trainings, athlete, today, panel, evalua
         : <label>Presença<select value={status} onChange={e => setStatus(e.target.value)}><option value="">Todas</option>{["Presente","Ausente","Não informada"].map(s => <option key={s}>{s}</option>)}</select></label>}
     </div>
     {!filtered.length && <p>Nenhum registro para estes filtros.</p>}
-    {filtered.map(t => <article className="personal-row" key={t.id}><div><strong>{formatDate(t.date)} · {t.type}</strong><p>{presenceLabel(t.athletes[athlete.id].present)} · {scoreLabel(recordScore(t.athletes[athlete.id]))}</p></div>
+    {!!trainings.length && <SearchInput list={list} label="Buscar treino no histórico" />}
+    {list.items.map(t => <article className="personal-row" key={t.id}><div><strong>{formatDate(t.date)} · {t.type}</strong><p>{presenceLabel(t.athletes[athlete.id].present)} · {scoreLabel(recordScore(t.athletes[athlete.id]))}</p></div>
       <Button variant="ghost" onClick={() => evaluationsOnly ? setDetail(t) : onOpen(t.id)}>Ver detalhes</Button></article>)}
+    <Pagination list={list} />
     {evaluationsOnly && <TrainingDetails selected={detail} team={team} athleteId={athlete.id} onClose={() => setDetail(null)} />}
   </section>;
 }

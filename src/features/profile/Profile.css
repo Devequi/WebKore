@@ -25,9 +25,9 @@
 .profile-save{display:flex;justify-content:flex-end;padding-top:var(--space-xs)}
 .profile-page .button{width:auto;min-height:42px;justify-self:start;box-shadow:none;font-size:var(--text-sm)}
 .profile-page :is(button,a,input,summary):focus-visible{outline:2px solid var(--primary);outline-offset:3px}
-.profile-password summary{display:flex;align-items:center;gap:.75rem;cursor:pointer;list-style:none;min-height:44px}
+.profile-password :is(summary:not([hidden]),h4){display:flex;align-items:center;gap:.75rem;list-style:none;min-height:44px;margin:0}.profile-password summary{cursor:pointer}
 .profile-password summary::-webkit-details-marker{display:none}.profile-password summary>svg{color:var(--muted);flex-shrink:0}.profile-password summary>svg:last-child{margin-left:auto}
-.profile-password summary span{display:grid;gap:var(--space-xs)}.profile-password strong{font-size:.9rem;font-weight:500}.profile-password small{font-size:var(--text-sm);color:var(--muted);line-height:1.5}
+.profile-password :is(summary,h4) span{display:grid;gap:var(--space-xs)}.profile-password strong{font-size:.9rem;font-weight:500}.profile-password small{font-size:var(--text-sm);font-weight:400;color:var(--muted);line-height:1.5}
 .profile-password[open] summary>svg:last-child{transform:rotate(180deg)}.profile-password form{margin-top:1.25rem}
 .profile-page .privacy-profile{overflow-wrap:anywhere}
 .profile-page .legal-document-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.35rem 1rem;align-items:start;padding:0 0 1rem;border:0}

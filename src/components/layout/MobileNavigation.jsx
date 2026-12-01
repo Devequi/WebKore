@@ -1,4 +1,4 @@
-import { ArrowLeftRight, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { ArrowLeft, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { Avatar } from "../ui/Avatar.jsx";
 import "./MobileNavigation.css";
@@ -42,23 +42,25 @@ export function NavigationItems({ tabs, activeView, onNavigate, navRef, grouped 
   </nav>;
 }
 
-export function CoachNavigation({ tabs, activeView, onNavigate, onLogoClick, onLogout, currentUser, team, collapsed = false, onToggle, navRef }) {
+export function CoachNavigation({ tabs, activeView, onNavigate, onLobby, onLogout, currentUser, team, collapsed = false, onToggle, navRef }) {
   const profile = tabs.find(tab => tab.id === "profile");
   return <>
     <div className="sidebar-heading">
-      <button className="sidebar-brand" type="button" onClick={onLogoClick} aria-label="WebKore — Minhas equipes">
+      <div className="sidebar-brand">
         <img src="/icons/logoWK.png" alt="" />
         {!collapsed && <span><strong>WebKore</strong><small>{currentUser.role === "coach" ? "Painel do treinador" : "Painel do atleta"}</small></span>}
-      </button>
+      </div>
       {onToggle && <button type="button" className="sidebar-collapse" onClick={onToggle}
         aria-label={collapsed ? "Expandir menu lateral" : "Recolher menu lateral"} aria-expanded={!collapsed}>
         {collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
       </button>}
     </div>
-    {!collapsed && <button type="button" className="sidebar-team" onClick={onLogoClick} aria-label={`Trocar equipe: ${team?.name || "Nenhuma equipe selecionada"}`}>
-      <span><small>Equipe selecionada</small><strong>{team?.name || "Selecionar equipe"}</strong></span>
-      <ArrowLeftRight size={16} aria-hidden="true" />
-    </button>}
+    <div className="sidebar-context">
+    {onLobby && <NavigationItem tab={{ id: "lobby", label: "Minhas equipes", icon: ArrowLeft }} onNavigate={onLobby} collapsed={collapsed} />}
+    {!collapsed && team && <div className="sidebar-team">
+      <span><small>Equipe selecionada</small><strong>{team.name}</strong></span>
+    </div>}
+    </div>
     <NavigationItems tabs={tabs.filter(tab => tab.id !== "profile")} activeView={activeView} onNavigate={onNavigate}
       navRef={navRef} grouped collapsed={collapsed} />
     <div className="sidebar-account">
@@ -72,7 +74,7 @@ export function CoachNavigation({ tabs, activeView, onNavigate, onLogoClick, onL
   </>;
 }
 
-export function MobileNavigation({ tabs, activeView, onNavigate, onLogoClick, onLogout, currentUser, team }) {
+export function MobileNavigation({ tabs, activeView, onNavigate, onLobby, onLogout, currentUser, team }) {
   const dialogRef = useRef(null);
   const closeRef = useRef(null);
   const menuId = useId();
@@ -94,9 +96,10 @@ export function MobileNavigation({ tabs, activeView, onNavigate, onLogoClick, on
 
   return <>
     <header className="mobile-app-header">
-      <button className="mobile-app-brand" type="button" aria-label="WebKore — voltar às equipes" onClick={onLogoClick}>
+      <div className="mobile-app-brand">
         <img src="/icons/logoWK.png" alt="" /><strong>WebKore</strong>
-      </button>
+      </div>
+      <button type="button" className="nav-item" onClick={onLobby}><ArrowLeft size={16} aria-hidden="true" />Minhas equipes</button>
       <button className="mobile-app-icon" type="button" aria-label="Abrir menu" aria-haspopup="dialog"
         aria-expanded={open} aria-controls={menuId} onClick={openMenu}>
         <Menu size={24} aria-hidden="true" />
@@ -112,7 +115,7 @@ export function MobileNavigation({ tabs, activeView, onNavigate, onLogoClick, on
           </button>
         </div>
         <CoachNavigation tabs={tabs} activeView={activeView} onNavigate={navigate}
-          onLogoClick={() => { closeMenu(); onLogoClick(); }} onLogout={() => { closeMenu(); onLogout(); }} currentUser={currentUser} team={team} />
+          onLogout={() => { closeMenu(); onLogout(); }} currentUser={currentUser} team={team} />
       </div>
     </dialog>
   </>;

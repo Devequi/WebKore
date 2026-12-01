@@ -69,8 +69,7 @@ textarea::placeholder {
   color: var(--muted);
 }
 
-.auth-page,
-.lobby-page {
+.auth-page {
   min-height: 100vh;
   padding: var(--space-md);
   overflow-x: hidden;

@@ -1,0 +1,4 @@
+.list-search, .list-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-sm); }
+.list-search input { flex: 1 1 10rem; width: 100%; min-width: 0; }
+.list-pagination { justify-content: center; font-size: var(--text-sm); }
+.list-pagination .button, .list-search .button { width: auto; }

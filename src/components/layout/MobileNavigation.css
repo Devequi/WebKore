@@ -1,8 +1,6 @@
 .mobile-app-header, .mobile-app-drawer { display: none; }
 
 @media (max-width: 1059px) {
-  .lobby-page.team-lobby:has(> .mobile-app-header) { overflow: clip; padding-top: 0; }
-  .team-lobby > .mobile-app-header { margin-inline: calc(-1 * var(--lobby-gutter, 1rem)); }
   html:has(.mobile-app-header) {
     scroll-padding-top: calc(56px + env(safe-area-inset-top, 0px));
     scrollbar-gutter: stable;
@@ -23,6 +21,7 @@
     background: var(--navigation);
   }
 
+  .mobile-app-header > .nav-item { width: auto; min-height: 44px; }
   .mobile-app-brand, .mobile-app-icon {
     display: inline-flex;
     align-items: center;

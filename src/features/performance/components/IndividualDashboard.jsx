@@ -73,7 +73,7 @@ export function AthleteDashboard({ trainings, athlete, team, showSummary = false
       <KpiCard icon={CalendarDays} label="Última avaliação" value={last ? units.score.format(last.value) : "—"}
         detail={last ? `Última ${criterionDetail === "registro" ? "avaliação" : criterionDetail} no período · ${formatDate(last.date)}` : emptyDetail} />
     </CardGrid>}
-    <CollapsiblePanel title={title} className="chart-panel individual-evolution"
+    <CollapsiblePanel collapseMode="mobile" title={title} className="chart-panel individual-evolution"
     headingClassName="individual-evolution__heading" actions={<EvolutionChange change={change} unit={unit} />}>
     <div className="individual-evolution__filters" data-grouped={grouped || undefined}>
       <label>Visualização<select value={view} onChange={(event) => { setMode(event.target.value); setCriterion(""); }}>

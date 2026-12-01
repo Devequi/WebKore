@@ -68,7 +68,7 @@ define('CT-02', async ({ rig, browser }, info) => {
       const payload = await response.json();
       if (payload.user?.id) rig.track(payload.user.id);
       expect(response.status()).toBe(201);
-      await expect(page).toHaveURL(new RegExp(`/#/${role}/teams$`));
+      await expect(page).toHaveURL(role === "coach" ? /#\/treinador$/ : /#\/atleta$/);
       await expect(page.getByRole('heading', { name: `Olá, Cadastro ${role} CT20`, exact: true, level: 1 })).toBeVisible();
       const token = await page.evaluate(() => localStorage.getItem('webkore-auth-token-v1'));
       expect(token).toBe(payload.token);
@@ -148,7 +148,7 @@ define('CT-05', async ({ rig, browser }, info) => {
   obtained(info, 'Treinador e atleta sem equipe abriram #/perfil, editaram só a própria conta e mantiveram dados após reload; menu ativo e conta alheia intacta.');
 });
 
-define('CT-06', async ({ rig, page }, info) => {
+define('CT-06', async ({ rig, page, context }, info) => {
   const account = await rig.register();
   await login(page, account);
   await page.getByRole('button', { name: 'Criar equipe', exact: true }).click();
@@ -161,6 +161,10 @@ define('CT-06', async ({ rig, page }, info) => {
   expect(teams).toHaveLength(1);
   expect(teams[0]).toMatchObject({ name: 'Equipe criada na interface CT20', modality: 'Futsal', coachId: account.user.id });
   expect(teams[0].code).toMatch(/^WK-TEAM-/);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name:"Copiar", exact:true }).click();
+  await expect(page.getByRole("status")).toContainText("Código copiado");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(teams[0].code);
   expect((await rig.req('/teams', 'GET', undefined, account))[0].id).toBe(teams[0].id);
   obtained(info, 'Equipe criada pela interface, listada pela API e vinculada ao treinador no MySQL, com código de acesso.');
 });
@@ -176,10 +180,17 @@ define('CT-07', async ({ rig }, info) => {
   obtained(info, 'Código válido com espaços criou um vínculo PENDING; repetição não duplicou; código inexistente retornou 404.');
 });
 
-define('CT-08', async ({ rig }, info) => {
+define('CT-08', async ({ rig, page }, info) => {
   const coach = await rig.register(); const team = await rig.team(coach);
   const approved = await rig.register('athlete', 'Aprovado CT20'); const rejected = await rig.register('athlete', 'Rejeitado CT20');
-  await rig.join(coach, team, approved); await rig.join(coach, team, rejected, 'rejected');
+  for (const person of [approved,rejected]) await rig.req("/teams/join","POST",{code:team.code},person,201);
+  await session(page, coach, teamPath(team, "/requests"));
+  for (const [person, action] of [[approved,"Aceitar"],[rejected,"Recusar"]]) {
+    await page.getByRole("searchbox").fill(person.user.name);
+    const row = page.locator(".request-card").filter({hasText:person.user.name});
+    await row.getByRole("button",{name:action}).click();
+    await expect(row).toHaveCount(0);
+  }
   const links = await rig.prisma.membership.findMany({ where: { teamId: team.id } });
   expect(links.find(item => item.athleteId === approved.user.id).status).toBe('APPROVED');
   expect(links.find(item => item.athleteId === rejected.user.id).status).toBe('REJECTED');
@@ -187,6 +198,17 @@ define('CT-08', async ({ rig }, info) => {
   await rig.req(`/trainings/team/${team.id}`, 'GET', undefined, rejected, 404);
   expect((await rig.req('/auth/me', 'GET', undefined, approved)).state.memberships[0].status).toBe('approved');
   expect((await rig.req('/auth/me', 'GET', undefined, rejected)).state.trainings).toEqual([]);
+  await page.locator(".sidebar").getByRole("button",{name:"Atletas",exact:true}).click();
+  await page.getByRole("searchbox").fill(approved.user.name);
+  await page.locator(".athlete-card").click();
+  await expect(page.getByRole("heading",{name:approved.user.name,exact:true})).toBeVisible();
+  const remove = page.getByRole("button",{name:"Remover " + approved.user.name,exact:true});
+  await remove.click();
+  await page.getByRole("dialog").getByRole("button",{name:"Cancelar"}).click();
+  await remove.click();
+  await page.getByRole("dialog").getByRole("button",{name:"Remover atleta",exact:true}).click();
+  await expect(page).toHaveURL(/\/atletas$/);
+  await expect(page.getByText("Nenhum atleta aprovado",{exact:true})).toBeVisible();
   obtained(info, 'APPROVED e REJECTED persistidos; somente vínculo aprovado autorizado a consultar treinos.');
 });
 
@@ -211,7 +233,7 @@ define('CT-10', async ({ rig }, info) => {
   await rig.req(patchPath(training, athlete), 'PATCH', { ratings: ratings(fixture.team, 'OUTFIELD', 8) }, fixture.coach);
   const before = await rig.prisma.trainingRecord.findFirstOrThrow({ where: { trainingId: training.id }, include: { evaluation: true } });
   await rig.req(`/teams/${fixture.team.id}/athletes/${athlete.user.id}`, 'DELETE', undefined, athlete, 204);
-  expect(await rig.prisma.membership.count({ where: { teamId: fixture.team.id, athleteId: athlete.user.id } })).toBe(0);
+  expect(await rig.prisma.membership.findFirstOrThrow({ where: { teamId: fixture.team.id, athleteId: athlete.user.id } })).toMatchObject({ status: 'REMOVED' });
   expect(await rig.prisma.trainingRecord.findUniqueOrThrow({ where: { id: before.id }, include: { evaluation: true } })).toEqual(before);
   await rig.req(`/trainings/team/${fixture.team.id}`, 'GET', undefined, athlete, 404);
   expect((await rig.req('/auth/me', 'GET', undefined, athlete)).state.trainings).toEqual([]);
@@ -258,9 +280,9 @@ define('CT-13', async ({ rig, page }, info) => {
     await expect(page.getByRole('button', { name: 'Salvar avaliação', exact: true })).toBeEnabled();
   }
   const review = page.locator('.review-individual');
-  await review.locator('summary').filter({ hasText: 'Estatísticas do goleiro' }).click();
   for (const width of [320, 375, 430, 768, 1024, 1366, 1920]) {
     await page.setViewportSize({ width, height: 900 });
+    if (width === 320) await review.locator('summary').filter({ hasText: 'Estatísticas do goleiro' }).click();
     await expect.poll(() => review.evaluate(root => {
       return document.documentElement.scrollWidth <= innerWidth && [...root.querySelectorAll('button,input,select,label,h4,summary,.review-number')]
         .filter(el => el.getClientRects().length).every(el => {
@@ -370,6 +392,18 @@ define('CT-14', async ({ rig, page }, info) => {
     await selectAthlete(page, fixture.athletes[index].user.name);
     await page.getByRole('spinbutton', { name: 'Nota: Posicionamento', exact: true }).fill(score);
     await page.getByRole('spinbutton', { name: `Quantidade: ${metric}`, exact: true }).fill(quantity);
+    if (index === 0) {
+      const address = page.url();
+      await page.getByRole("searchbox", {name:"Buscar participante"}).fill("inexistente CT20");
+      await expect(page.getByText("Nenhum resultado para esta pesquisa.")).toBeVisible();
+      await page.getByRole("button", {name:"Limpar pesquisa"}).click();
+      await page.locator(".sidebar").getByRole("button", {name:"Atletas",exact:true}).click();
+      await page.goBack();
+      await expect(page).toHaveURL(address);
+      await selectAthlete(page, fixture.athletes[index].user.name);
+      await expect(page.getByLabel("Nota: Posicionamento", {exact:true})).toHaveValue(score);
+      await expect(page.getByLabel("Quantidade: " + metric, {exact:true})).toHaveValue(quantity);
+    }
     const selector = page.getByLabel('Selecionar atleta');
     const nextId = await selector.evaluate(el => el.options[el.selectedIndex + 1]?.value);
     const save = page.getByRole('button', { name: nextId ? 'Salvar e próximo atleta' : 'Salvar avaliação', exact: true });
@@ -399,6 +433,7 @@ define('CT-14', async ({ rig, page }, info) => {
   const absent = rows.find(item => item.athleteId === fixture.athletes[2].user.id);
   expect(absent.present).toBe(false); expect(absent.evaluation).toBeNull();
   await page.reload();
+  await selectAthlete(page, fixture.athletes[0].user.name);
   await expect(page.getByRole('spinbutton', { name: 'Nota: Posicionamento', exact: true })).toHaveValue('8');
   await expect(page.getByRole('spinbutton', { name: 'Quantidade: Gols', exact: true })).toHaveValue('3');
   await selectAthlete(page, fixture.athletes[1].user.name);
@@ -429,7 +464,7 @@ define('CT-15', async ({ rig, page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await summary(page, 'Treino CT20 A').click();
   await page.getByRole('button', { name: 'Recolher treino', exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/trainings$`));
+  await expect(page).toHaveURL(/\/treinos$/);
   expect(await rig.prisma.evaluation.count({ where: { record: { training: { teamId: fixture.team.id } } } })).toBe(0);
   obtained(info, 'Dois treinos abriram/recolheram, campos não fecharam painel, rascunho 8 foi preservado sem gravação e Voltar/Avançar/mobile mantiveram URLs válidas.');
 });
@@ -553,7 +588,7 @@ define('CT-20', async ({ rig, page }, info) => {
     await page.reload();
     await expect(page.getByRole('heading', { name: fixture.coach.user.name, exact: true })).toBeVisible();
     await layout();
-    await page.locator('.topbar__actions').getByRole('button', { name: 'Equipes', exact: true }).click();
+    await page.getByRole('button', { name: 'Minhas equipes', exact: true }).click();
     await page.getByRole('button', { name: 'Gerenciar', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${fixture.team.id}$`));
     await page.goto(`/#${teamPath(fixture.team, `/trainings/${training.id}`)}`);

@@ -1,3 +1,7 @@
+import { AuthenticatedContent } from "../../components/layout/AuthenticatedContent.jsx";
+import { Pagination, SearchInput } from "../../components/ui/ListControls.jsx";
+import { usePaginatedList } from "../../hooks/usePaginatedList.js";
+import { byName, teamFields } from "../../utils/pagination.js";
 import { CardGrid } from "../../components/ui/CardGrid.jsx";
 import { Clipboard, Plus, UserRound, Users, Trophy } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -9,7 +13,6 @@ import "./CoachLobby.css";
 import "./LobbyLayout.css";
 
 export function CoachLobby({
-  header,
   actions,
   currentUser,
   onLogout,
@@ -88,32 +91,29 @@ export function CoachLobby({
     times.map((time) => time.modality)
   ).size;
 
+  const list = usePaginatedList(times, { fields: teamFields, compare: byName, size: 6 });
+
   return (
-    <main className="lobby-page team-lobby coach-lobby coach-experience">
-      {header || <PublicHeader onLogout={onLogout} />}
+    <AuthenticatedContent className="lobby-page team-lobby coach-lobby coach-experience">
+      <PublicHeader onLogout={onLogout} onProfile={onProfile} />
 
       <section className="lobby-hero">
         <div>
           <h1>Olá, {currentUser.name}</h1>
 
-          <p>
-            Gerencie equipes, acompanhe atletas e acesse
-            os painéis de desempenho do WebKore.
-          </p>
         </div>
-        <Button icon={UserRound} onClick={onProfile} type="button" variant="ghost">Meu perfil</Button>
       </section>
 
       <CardGrid className="kpi-grid athlete-kpis" label="Resumo das suas equipes">
-        <KpiCard icon={Users} label="Equipes" value={times.length} detail="Administradas por você" />
-        <KpiCard icon={UserRound} label="Atletas" value={totalAtletas} detail="Atletas únicos aprovados" />
-        <KpiCard icon={Trophy} label="Modalidades" value={modalidades} detail="Nas suas equipes" />
+        <KpiCard icon={Users} label="Equipes" value={times.length} />
+        <KpiCard icon={UserRound} label="Atletas" value={totalAtletas} />
+        <KpiCard icon={Trophy} label="Modalidades" value={modalidades} />
       </CardGrid>
       {feedback && <p className={`form-feedback form-feedback--${feedback.type}`} role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p>}
 
       <section className="lobby-teams" aria-labelledby="coach-teams-title">
         <div className="lobby-section-heading">
-          <h2 id="coach-teams-title">Minhas equipes</h2>
+          <h2 id="coach-teams-title">Minhas equipes ({times.length})</h2>
           <Button ref={createButtonRef} icon={Plus} type="button" disabled={creating}
             aria-expanded={showCreate} aria-controls={createPanelId} onClick={() => setShowCreate(true)}>
             Criar equipe
@@ -176,9 +176,10 @@ export function CoachLobby({
         </form>
         </div>
 
+      {!!times.length && <SearchInput list={list} label="Buscar equipe" />}
         <div className="team-card-grid">
           {!times.length && <EmptyState title="Nenhuma equipe criada" text="Clique em Criar equipe para começar a gerenciar sua primeira equipe." />}
-          {times.map((time) => (
+          {list.items.map((time) => (
             <article
               className="team-card"
               key={time.id}
@@ -222,7 +223,8 @@ export function CoachLobby({
             </article>
           ))}
         </div>
+      <Pagination list={list} />
       </section>
-    </main>
+    </AuthenticatedContent>
   );
 }

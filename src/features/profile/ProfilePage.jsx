@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { ChevronDown, KeyRound, ShieldCheck, UserRound } from "lucide-react";
 import { Avatar } from "../../components/ui/Avatar.jsx";
 import { Button } from "../../components/ui/Button.jsx";
+import { MobileFormDetails } from "../../components/ui/MobileFormDetails.jsx";
 import { BirthDateField } from "../../components/ui/BirthDateField.jsx";
 import { useConfirmation } from "../../components/ui/ConfirmDialog.jsx";
 import { ProfileSection } from "./ProfileSection.jsx";
@@ -110,7 +111,9 @@ export function MyProfilePage({ currentUser, actions, onLogout }) {
       </div>
       <div className="profile-content" role="tabpanel" id={`${id}-panel-1`} aria-labelledby={`${id}-tab-1`} hidden={tab !== 1}>
         <ProfileSection title="Acesso à conta" description="Gerencie sua senha de acesso.">
-          <details className="profile-password"><summary><KeyRound size={18} aria-hidden="true" /><span><strong>Alterar senha</strong><small>Encerra as sessões atuais após a alteração.</small></span><ChevronDown size={17} aria-hidden="true" /></summary>
+          <MobileFormDetails className="profile-password"
+            title={<><KeyRound size={18} aria-hidden="true" /><span><strong>Alterar senha</strong><small>Encerra as sessões atuais após a alteração.</small></span></>}
+            indicator={<ChevronDown size={17} aria-hidden="true" />}>
             <form className="profile-form" onSubmit={changePassword} aria-busy={pending === "password"}>
               <fieldset disabled={Boolean(pending)}>
                 <label>Senha atual<input required type="password" autoComplete="current-password" value={passwords.currentPassword} onChange={e => setPasswords(current => ({ ...current, currentPassword: e.target.value }))} /></label>
@@ -119,7 +122,7 @@ export function MyProfilePage({ currentUser, actions, onLogout }) {
                 <Feedback value={passwordFeedback} /><Button type="submit" variant="secondary">{pending === "password" ? "Alterando..." : "Alterar senha"}</Button>
               </fieldset>
             </form>
-          </details>
+          </MobileFormDetails>
         </ProfileSection>
         <PrivacyProfile currentUser={currentUser} />
       </div>

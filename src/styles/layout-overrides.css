@@ -100,8 +100,7 @@ summary:focus-visible { border-radius: var(--radius-sm); }
 }
 
 @media (max-width: 640px) {
-  .auth-page,
-  .lobby-page {
+  .auth-page {
     padding: var(--space-md);
   }
 
@@ -127,8 +126,7 @@ summary:focus-visible { border-radius: var(--radius-sm); }
 }
 
 @media (min-width: 641px) and (max-width: 1024px) {
-  .auth-page,
-  .lobby-page {
+  .auth-page {
     padding: var(--space-lg);
   }
 

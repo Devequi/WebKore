@@ -1,3 +1,6 @@
+import { SearchInput, Pagination } from "../../components/ui/ListControls.jsx";
+import { usePaginatedList } from "../../hooks/usePaginatedList.js";
+import { byName } from "../../utils/pagination.js";
 import { Check, X } from "lucide-react";
 import { useState } from "react";
 import { Avatar } from "../../components/ui/Avatar.jsx";
@@ -19,6 +22,8 @@ export function RequestsPage({ actions, state, team }) {
     );
   }
 
+  const atletasPendentes = team ? getPendingAthletes(state, team.id) : [];
+  const list = usePaginatedList(atletasPendentes, { compare: byName });
   if (!team) {
     return (
       <section className="panel requests-panel">
@@ -33,7 +38,6 @@ export function RequestsPage({ actions, state, team }) {
     );
   }
 
-  const atletasPendentes = getPendingAthletes(state, team.id);
 
   return (
     <section className="panel requests-panel">
@@ -49,6 +53,7 @@ export function RequestsPage({ actions, state, team }) {
         </p>
       )}
 
+      {!!atletasPendentes.length && <SearchInput list={list} label="Buscar solicitação por nome" />}
       {atletasPendentes.length === 0 ? (
         <EmptyState
           title="Nenhuma solicitação"
@@ -56,7 +61,7 @@ export function RequestsPage({ actions, state, team }) {
         />
       ) : (
         <div className="request-list">
-          {atletasPendentes.map((atleta) => (
+          {list.items.map((atleta) => (
             <article
               className="request-card"
               key={atleta.id}
@@ -94,6 +99,7 @@ export function RequestsPage({ actions, state, team }) {
           ))}
         </div>
       )}
+      <Pagination list={list} />
     </section>
   );
 }

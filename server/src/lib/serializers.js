@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { goalkeeperFields, goalkeeperIndicators } from "../../../shared/evaluations.js";
 import { fromStoredMetric } from "../domain/metrics.js";
 import { evaluationFromRatings, getTeamCriteria, normalizeModality, qualitativeFields } from "../../../shared/criteria.js";
@@ -42,6 +43,10 @@ export function toDateOnly(value) {
 }
 
 export function toPublicUser(user, membership) {
+  if (!user && membership?.localName) {
+    return { id: membership.id, role: "athlete", name: membership.localName, email: null,
+      birthDate: toDateOnly(membership.localBirthDate), number: membership.number, position: membership.position, isManaged: true };
+  }
   if (!user) return null;
 
   return {
@@ -86,13 +91,26 @@ export function toClientMembership(membership) {
   return {
     id: membership.id,
     teamId: membership.teamId,
-    athleteId: membership.athleteId,
+    athleteId: membership.athleteId ?? membership.id,
     status: String(membership.status).toLowerCase(),
     number: membership.number ?? null,
     position: membership.position ?? null,
     createdAt: membership.createdAt,
     updatedAt: membership.updatedAt
   };
+}
+
+// Database relations may arrive in a different order on two equivalent reads.
+export function trainingRecordRevision(record, team) {
+  function canonical(value) {
+    if (value instanceof Date) return value.toISOString();
+    if (Array.isArray(value)) return value.map(canonical).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+    if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
+    return value;
+  }
+  const fields = [record.id, record.present, record.modalitySnapshot, record.positionSnapshot, record.roleSnapshot,
+    record.measurementsInitialized, record.evaluation, record.measurements, record.goalkeeperStats, record.metrics, team?.updatedAt];
+  return createHash("sha256").update(JSON.stringify(fields.map(field => canonical(field ?? null)))).digest("hex");
 }
 
 export function toClientTraining(training, team) {
@@ -106,8 +124,9 @@ export function toClientTraining(training, team) {
     description: training.description || "",
     athletes: Object.fromEntries(
       (training.records || []).map((record) => [
-        record.athleteId,
+        record.membership?.athleteId ?? record.membership?.id ?? record.athleteId,
         {
+          revision: trainingRecordRevision(record, team),
           id: record.id,
           present: record.present,
           modality: record.evaluation?.modality ?? record.modalitySnapshot ?? null,

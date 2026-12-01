@@ -200,7 +200,6 @@
 .team-home__ranking-toggle:hover { background: var(--primary-soft); }
 .team-home__ranking-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 
-.app-shell--coach-home .topbar__actions .button { min-width: 44px; min-height: 44px; }
 @media (max-width: 1059px) {
   .app-shell--coach-home .main-content { gap: .65rem; }
   .app-shell--coach-home .topbar { padding-block: .2rem; }

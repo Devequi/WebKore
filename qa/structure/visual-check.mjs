@@ -204,7 +204,10 @@ try {
       if (['password-open', 'profile-history'].includes(name)) {
         await page.getByRole('tab', { name: 'Privacidade e segurança', exact: true }).click();
         await page.getByRole('heading', { name: 'Documentos legais', exact: true }).waitFor();
-        if (name === 'password-open') { await page.locator('.profile-password > summary').click(); await page.getByLabel('Senha atual', { exact: true }).focus(); }
+        if (name === 'password-open') {
+          if (width < 768) await page.locator('.profile-password > summary').click();
+          await page.getByLabel('Senha atual', { exact: true }).focus();
+        }
         if (name === 'profile-history') { await page.getByRole('button', { name: /^Ver registros/ }).click(); await page.getByText('Correção, exclusão e contato', { exact: true }).click(); }
       }
       if (name === 'delete-dialog') { await page.getByRole('button', { name: 'Excluir conta', exact: true }).click(); await page.getByRole('dialog').waitFor(); }
@@ -260,8 +263,8 @@ try {
         const overview = page.url();
         for (const [button, destination] of [
           ['Ver detalhes', /session-7$/],
-          ['Ver desempenho completo', /performance$/],
-          ['Consultar metas', /goals$/]
+          ['Ver desempenho completo', /desempenho$/],
+          ['Consultar metas', /metas$/]
         ]) {
           await page.getByRole('button', { name: button, exact: true }).click();
           await page.waitForURL(destination);

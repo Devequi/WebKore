@@ -78,7 +78,7 @@ try {
   });
   if (process.argv.includes("--browser")) {
     const { runLegalBrowserChecks } = await import("../navegadores/privacy.check.js");
-    await runLegalBrowserChecks(base, athlete.token);
+    await runLegalBrowserChecks(base, athlete.token, docs);
   }
   // Consent documents are fixtures ONLY in this disposable database. No invented purpose in the real catalog.
   const consent = await prisma.legalDocument.create({ data: documentData({ ...demoDocuments[0], type: "CONSENT", purpose: "TEST_ONLY", version: "fixture-1", requirementKey: "fixture-purpose-1" }) });
@@ -175,6 +175,7 @@ try {
   await check("exclusão remove registros esportivos órfãos e decisões", async () => {
     const team = await prisma.team.create({ data: { coachId: coach.user.id, name: "Fixture", modality: "Futsal", code: "FIXTURE" } });
     const training = await prisma.training.create({ data: { teamId: team.id, date: new Date(), type: "PHYSICAL" } });
+    await prisma.membership.create({ data: { teamId: team.id, athleteId: athlete.user.id, status: "REMOVED" } });
     await prisma.trainingRecord.create({ data: { athleteId: athlete.user.id, trainingId: training.id, evaluation: { create: {} } } });
     await request("/auth/me", "DELETE", undefined, athlete.token, 204);
     assert.equal(await prisma.trainingRecord.count({ where: { athleteId: athlete.user.id } }), 0);

@@ -265,8 +265,8 @@ authRouter.patch("/me", requireAuth, async (request, response) => {
 authRouter.delete("/me", requireAuth, async (request, response) => {
   try {
     await prisma.$transaction(async (transaction) => {
-      // TrainingRecord.athleteId is a legacy scalar, not a User foreign key.
-      await transaction.trainingRecord.deleteMany({ where: { athleteId: request.user.id } });
+      // Includes records created before the account was linked.
+      await transaction.trainingRecord.deleteMany({ where: { membership: { athleteId: request.user.id } } });
       if (request.user.role === "COACH") {
         await transaction.team.deleteMany({
           where: {
@@ -295,7 +295,7 @@ authRouter.get("/me/data", requireAuth, async (request, response) => {
       memberships: await tx.membership.findMany({ where: { athleteId: userId } }),
       goals: await tx.personalGoal.findMany({ where: { membership: { athleteId: userId } } }),
       ownedTeams: await tx.team.findMany({ where: { coachId: userId }, select: { id: true, name: true, modality: true, createdAt: true } }),
-      records: await tx.trainingRecord.findMany({ where: { athleteId: userId }, include: {
+      records: await tx.trainingRecord.findMany({ where: { membership: { athleteId: userId } }, include: {
         metrics: true, measurements: true, goalkeeperStats: true, evaluation: { include: { criteria: true } },
         training: { select: { date: true, type: true, teamId: true } }
       } }),

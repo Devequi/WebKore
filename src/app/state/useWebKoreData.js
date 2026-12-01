@@ -1,3 +1,4 @@
+import { createTrainingDrafts } from "../../features/training/trainingDrafts.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, getAuthToken } from "../../services/api.js";
 import { authenticate, clearSession, restoreSession } from "../../features/auth/session.js";
@@ -11,12 +12,16 @@ export function useWebKoreData() {
   const [session, setSession] = useState(null);
   const [loadingSession, setLoadingSession] = useState(true);
   const [sessionMessage, setSessionMessage] = useState("");
+  const draftSession = useRef(null);
   const mounted = useRef(false);
   const version = useRef(0);
   const inFlight = useRef(null);
   const authRequest = useRef(null);
 
   const applySession = useCallback((payload) => {
+    const userId = payload.session.userId;
+    if (draftSession.current?.userId !== userId) draftSession.current = { userId, store: createTrainingDrafts() };
+    draftSession.current.store.reconcile(payload.state, userId);
     setState({ ...payload.state, legal: payload.legal });
     setSession(payload.session);
     setSessionMessage("");
@@ -26,6 +31,7 @@ export function useWebKoreData() {
     version.current += 1;
     authRequest.current?.abort();
     inFlight.current = null;
+    draftSession.current = null;
     clearSession();
     if (mounted.current) {
       setSession(null);
@@ -78,6 +84,7 @@ export function useWebKoreData() {
         // A different tab may have signed in as another account. Hide the old
         // account immediately while the API verifies the replacement token.
         authRequest.current?.abort();
+        draftSession.current = null;
         setSession(null);
         setState(emptyState());
         setLoadingSession(true);
@@ -153,6 +160,7 @@ export function useWebKoreData() {
   }
 
   const actions = {
+    trainingDrafts: draftSession.current?.store,
     login: (credentials) => signIn(credentials),
     register: (credentials) => signIn(credentials, true),
     async logout() {
@@ -180,6 +188,8 @@ export function useWebKoreData() {
       if (token === getAuthToken()) resetSession();
     },
     createTeam: ({ name, modality }) => mutate(() => api.createTeam({ name, modality })),
+    createManaged: (teamId, data) => mutate(() => api.createManaged(teamId, data)),
+    linkManaged: (teamId, id, email) => mutate(() => api.linkManaged(teamId, id, email)),
     requestJoin: ({ code }) => mutate(() => api.requestJoin(code)),
     respondRequest: ({ athleteId, teamId, status }) => mutate(() => api.respondRequest(teamId, athleteId, status)),
     updateAthlete: ({ athleteId, teamId, patch }) => mutate(() => teamId

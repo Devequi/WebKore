@@ -4,7 +4,6 @@ test('SEC UI — troca de senha exige senha atual e conduz a novo login', async 
   const account = await rig.register();
   await session(page, account, '/perfil');
   await page.getByRole('tab', { name: 'Privacidade e segurança', exact: true }).click();
-  await page.locator('.profile-password > summary').click();
   await page.getByLabel('Nova senha', { exact: true }).fill('NovaFicticia!2026');
   await page.getByLabel('Senha atual', { exact: true }).fill(account.password);
   await page.getByRole('button', { name: 'Alterar senha', exact: true }).click();

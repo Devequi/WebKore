@@ -12,7 +12,7 @@ export function PerformanceSummary({ performance, collective = false }) {
     { label: "Maior evolução", value: improvement?.name || (hasComparableEvaluations ? "Sem crescimento" : "Dados insuficientes"),
       detail: improvement ? `+${improvement.change.toLocaleString("pt-BR")} pontos` : hasComparableEvaluations ? "Nenhum critério apresentou aumento" : "Requer notas em datas diferentes" }
   ];
-  return <CollapsiblePanel title={collective ? "Desempenho da equipe" : "Resumo de desempenho"} eyebrow={collective ? <><BarChart3 size={18} aria-hidden="true" />Resumo coletivo</> : "Seu progresso"} className="athlete-performance-panel">
+  return <CollapsiblePanel collapseMode="mobile" title={collective ? "Desempenho da equipe" : "Resumo de desempenho"} eyebrow={collective ? <><BarChart3 size={18} aria-hidden="true" />Resumo coletivo</> : "Seu progresso"} className="athlete-performance-panel">
     <CardGrid className="athlete-performance" layout="primary" gridAs="dl">{indicators.map((item) => <div className="athlete-performance__indicator" key={item.label}>
       <dt>{item.label}</dt><dd className="athlete-performance__value">{item.value}</dd><dd className="athlete-performance__detail">{item.detail}</dd>
     </div>)}</CardGrid>

@@ -11,6 +11,7 @@ import { writeReport, jsonFile } from './report.mjs';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const security = process.argv.includes('--security');
 const visual = process.argv.includes('--visual');
+const managed = process.argv.includes('--managed');
 const built = process.argv.includes('--built');
 const dbName = `webkore_ct20_${randomUUID().replaceAll('-', '')}`;
 const cacheRoot = resolve(root, 'node_modules', '.vite-ct20');
@@ -92,7 +93,7 @@ try {
     await command('../../tests/integracao/api.check.js', ['7']);
     await command('../../tests/integracao/positions.check.js', []);
   }
-  await command('../../node_modules/@playwright/test/cli.js', ['test', '--config', visual ? 'qa/ct20/visual.config.mjs' : 'qa/ct20/playwright.config.mjs', ...process.argv.slice(2).filter(arg => !['--security', '--visual', '--built'].includes(arg))]);
+  await command('../../node_modules/@playwright/test/cli.js', ['test', '--config', managed ? 'qa/ct20/managed.config.mjs' : visual ? 'qa/ct20/visual.config.mjs' : 'qa/ct20/playwright.config.mjs', ...process.argv.slice(2).filter(arg => !['--security', '--visual', '--built', '--managed'].includes(arg))]);
   if (security) await command('../../node_modules/@playwright/test/cli.js', ['test', '--config', 'qa/ct20/security-ui.config.mjs']);
   exitCode = 0;
 } catch (error) {
@@ -135,7 +136,7 @@ try {
     data = JSON.parse(await readFile(jsonFile, 'utf8'));
     if (!data.isolation?.includes(dbName)) data = undefined;
   } catch {}
-  if (!visual) await writeReport({ ...data, date: new Date().toISOString(), error: errorMessage, browser: process.env.WEBKORE_TEST_BROWSER_CHANNEL || 'chromium',
+  if (!visual && !managed) await writeReport({ ...data, date: new Date().toISOString(), error: errorMessage, browser: process.env.WEBKORE_TEST_BROWSER_CHANNEL || 'chromium',
     isolation: created ? `Banco exclusivo ${dbName}; API, JWT e portas independentes.` : 'Preflight interrompido antes de criar um banco de testes.', cleanup });
   process.exitCode = exitCode;
 }

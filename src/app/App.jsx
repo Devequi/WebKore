@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { Activity, BarChart3, ClipboardList, Home, Settings, ShieldCheck, Target, Users } from "lucide-react";
+import { CircleUserRound, BarChart3, ClipboardList, Home, Settings, UserPlus, Target, Users } from "lucide-react";
 import { AppShell } from "../components/layout/AppShell.jsx";
-import { MobileNavigation, useCompactNavigation } from "../components/layout/MobileNavigation.jsx";
 import { Button } from "../components/ui/Button.jsx";
 import { AthleteLobby } from "../features/teams/AthleteLobby.jsx";
 import { MyProfilePage } from "../features/profile/ProfilePage.jsx";
@@ -28,11 +27,10 @@ const TrainingDetails = lazy(() => import("../features/training/TrainingHistory.
 const coachTabs = [
   { id: "coach-home", label: "Visão geral", icon: Home, group: "Principal" },
   { id: "coach-athletes", label: "Atletas", icon: Users, group: "Principal" },
-  { id: "coach-requests", label: "Solicitações", icon: ShieldCheck, group: "Principal" },
+  { id: "coach-requests", label: "Solicitações", icon: UserPlus, group: "Principal" },
   { id: "coach-trainings", label: "Treinos", icon: ClipboardList, group: "Treinamento" },
   { id: "coach-evaluations", label: "Avaliações", icon: BarChart3, group: "Treinamento" },
-  { id: "coach-lobby", label: "Minhas equipes", icon: Users, group: "Gerenciamento" },
-  { id: "profile", label: "Meu Perfil", icon: Activity },
+  { id: "profile", label: "Meu Perfil", icon: CircleUserRound},
   { id: "coach-settings", label: "Configurações", icon: Settings, group: "Gerenciamento" }
 ];
 
@@ -41,8 +39,7 @@ const athleteTabs = [
   { id: "athlete-performance", label: "Meu desempenho", icon: BarChart3, group: "Principal" },
   { id: "athlete-trainings", label: "Meus treinos", icon: ClipboardList, group: "Principal" },
   { id: "athlete-goals", label: "Minhas metas", icon: Target, group: "Acompanhamento" },
-  { id: "athlete-lobby", label: "Minhas equipes", icon: Users, group: "Acompanhamento" },
-  { id: "profile", label: "Meu perfil", icon: Activity }
+  { id: "profile", label: "Meu perfil", icon: CircleUserRound }
 ];
 
 function athleteTeamContext(teams, userId) {
@@ -59,7 +56,6 @@ function LoadingState({ message = "Carregando página..." }) {
 
 export function App() {
   const [state, actions] = useWebKoreData();
-  const compact = useCompactNavigation();
   const session = state.session || { role: "", userId: "" };
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   const [navigationMessage, setNavigationMessage] = useState("");
@@ -74,7 +70,7 @@ export function App() {
       sessionStorage.setItem(`webkore-team:${session.userId}`, route.teamId);
     }
   }, [route.teamId, athleteTeams, session.role, session.userId]);
-  const contextTeamId = route.teamId || (session.role === "athlete" && athleteTeamContext(athleteTeams, session.userId)?.id);
+  const contextTeamId = route.teamId;
   const activeTeam = availableTeams.find((team) => team.id === contextTeamId) || null;
 
   function go(path, replace = false, message = "") {
@@ -120,14 +116,18 @@ export function App() {
     catch { /* O aviso de falha permanece visível; o servidor não confirmou a revogação. */ }
   }
   function navigate(view) { go(routePath(view, contextTeamId)); }
-  function setSelectedAthleteId(id, message) { go(routePath("coach-athletes", route.teamId, id), false, message); }
+  function setSelectedAthleteId(id, message) {
+    const current = parseRoute(window.location.hash);
+    if (current.view === "coach-athletes" && current.teamId === route.teamId) go(routePath(current.view, current.teamId, id), false, message);
+  }
+  function navigateTraining(id = "", message) {
+    const current = parseRoute(window.location.hash);
+    if (current.view !== "coach-trainings" || current.teamId !== route.teamId ||
+        current.createTraining !== route.createTraining || current.trainingId !== route.trainingId) return;
+    go(routePath(current.view, current.teamId, id), false, message);
+  }
 
   const tabs = (session.role === "coach" ? coachTabs : athleteTabs).filter(tab => activeTeam || [ `${session.role}-lobby`, "profile" ].includes(tab.id));
-
-  function lobbyHeader() {
-    return compact ? <MobileNavigation tabs={tabs} activeView={activeView} onNavigate={navigate}
-      onLogoClick={() => navigate(`${session.role}-lobby`)} onLogout={logout} currentUser={currentUser} /> : null;
-  }
 
   if (state.loadingSession) return <main className="auth-page"><LoadingState message="Restaurando sessão..." /></main>;
 
@@ -146,7 +146,6 @@ export function App() {
   if (session.role === "coach" && activeView === "coach-lobby") {
     return withNotice(
       <CoachLobby
-        header={lobbyHeader()}
         actions={actions}
         currentUser={currentUser}
         onLogout={logout}
@@ -159,14 +158,14 @@ export function App() {
   }
 
   if (session.role === "athlete" && activeView === "athlete-lobby") {
-    return withNotice(<AthleteLobby header={lobbyHeader()} selectedId={activeTeam?.id}
+    return withNotice(<AthleteLobby selectedId={athleteTeamContext(athleteTeams, session.userId)?.id}
       currentUser={currentUser} actions={actions} onOpenTeam={openTeam} onSearch={() => navigate("athlete-search")}
       onProfile={() => navigate("profile")} onLogout={logout} state={state} teams={athleteTeams} />);
   }
 
   const error = routeError(route, state, session);
   if (error) return withNotice(<AppShell activeView={activeView} currentUser={currentUser}
-    onLogoClick={() => navigate(`${session.role}-lobby`)} onLogout={logout} setActiveView={navigate} tabs={tabs}>
+    onLobby={() => navigate(`${session.role}-lobby`)} onLogout={logout} setActiveView={navigate} tabs={tabs}>
     <div className="page-stack"><EmptyState title="Página indisponível" text={error} />
     <Button onClick={() => navigate(`${session.role}-lobby`)}>Minhas equipes</Button></div>
   </AppShell>);
@@ -175,7 +174,7 @@ export function App() {
     <AppShell
       activeView={activeView}
       currentUser={currentUser}
-      onLogoClick={() => navigate(`${session.role}-lobby`)}
+      onLobby={() => navigate(`${session.role}-lobby`)}
       onLogout={logout}
       setActiveView={navigate}
       tabs={tabs}
@@ -195,12 +194,12 @@ export function App() {
         />
       )}
       {session.role === "coach" && activeView === "coach-requests" && (
-        <RequestsPage actions={actions} state={state} team={activeTeam} />
+        <RequestsPage key={route.teamId} actions={actions} state={state} team={activeTeam} />
       )}
       {session.role === "coach" && activeView === "coach-trainings" && (
         <TrainingsPage key={route.teamId} actions={actions} state={state} team={activeTeam}
           initialTrainingId={selectedTrainingId} createMode={route.createTraining}
-          onNavigateTraining={(id = "", message) => go(routePath("coach-trainings", route.teamId, id), false, message)} />
+          onNavigateTraining={navigateTraining} />
       )}
       {session.role === "coach" && activeView === "coach-evaluations" && (
         <EvaluationSettingsPage actions={actions} state={state} team={activeTeam} />

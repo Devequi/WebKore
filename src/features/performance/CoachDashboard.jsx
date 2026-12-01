@@ -1,5 +1,4 @@
 import { CardGrid } from "../../components/ui/CardGrid.jsx";
-import { Activity, ArrowUpRight, BarChart3, CalendarDays, Crosshair, Footprints, Shield, Star, TrendingUp, Users } from "lucide-react";
 import { normalizeModality, getTeamCriteria } from "../../../shared/criteria.js";
 import { criteriaFor, positionRankings } from "../../../shared/evaluations.js";
 import { GoalkeeperSummary } from "../evaluations/PositionEvaluation.jsx";
@@ -17,8 +16,8 @@ import { AverageRankings } from "./components/AverageRankings.jsx";
 import "./CoachDashboard.css";
 
 const roles = [
-  { id: "OUTFIELD", label: "Linha", icon: Footprints },
-  { id: "GOALKEEPER", label: "Goleiros", icon: Shield }
+  { id: "OUTFIELD", label: "Linha" },
+  { id: "GOALKEEPER", label: "Goleiros" }
 ];
 
 const numberLabel = (value) => value.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
@@ -35,9 +34,9 @@ function ScoreRows({ athletes }) {
 
 function LastTraining({ training, highlights, onOpenTraining }) {
   const stats = getLastTrainingStats(training);
-  return <CollapsiblePanel title="Último treino" className="last-training-panel" actions={training && onOpenTraining &&
+  return <CollapsiblePanel collapseMode="mobile" title="Último treino" className="last-training-panel" actions={training && onOpenTraining &&
     <button className="team-home__training-link" type="button" onClick={() => onOpenTraining(training.id)}>
-      Ver treino <ArrowUpRight size={17} aria-hidden="true" />
+      Ver treino
     </button>}>
     {training ? <>
       <div className="team-home__session">
@@ -52,7 +51,7 @@ function LastTraining({ training, highlights, onOpenTraining }) {
           : <div><dt>Média</dt><dd>{scoreLabel(stats.averageScore)}</dd></div>}
       </dl>
       {highlights.length > 0 && <div className="team-home__highlights">
-        <h3><Star size={17} aria-hidden="true" /> Melhores do treino</h3>
+        <h3>Melhores do treino</h3>
         <ScoreRows athletes={highlights} />
       </div>}
       {training.description && <details className="team-home__details">
@@ -77,21 +76,21 @@ function CriterionHighlights({ performance }) {
   </details>;
 }
 
-function PerformancePanel({ title, icon: Icon, performance, role, records, team }) {
+function PerformancePanel({ title, performance, role, records, team }) {
   const measurements = role ? positionMeasurements(records, role, criteriaFor(team, role, "QUANTITATIVE") || []) : [];
   const Panel = role ? CollapsiblePanel : "section";
-  const panelProps = role ? { title, icon: Icon } : {};
+  const panelProps = role ? { title, collapseMode: "mobile" } : {};
   return <Panel {...panelProps} className={`panel team-home__performance${role === "GOALKEEPER" ? " team-home__keeper" : ""}`}>
-    {!role && <h2><Icon size={21} aria-hidden="true" />{title}</h2>}
+    {!role && <h2>{title}</h2>}
     <CardGrid className="team-home__metrics" layout="primary">
-      <KpiCard icon={TrendingUp} label="Média" value={Number.isFinite(performance.averageScore) ? scoreLabel(performance.averageScore) : "—"} />
-      <KpiCard icon={BarChart3} label="Avaliações" value={performance.evaluationCount} />
+      <KpiCard label="Média" value={Number.isFinite(performance.averageScore) ? scoreLabel(performance.averageScore) : "—"} />
+      <KpiCard label="Avaliações" value={performance.evaluationCount} />
     </CardGrid>
     {role === "GOALKEEPER" && <GoalkeeperSummary records={records} compact />}
     {measurements.length > 0 && <details className="team-home__details" open={role === "OUTFIELD"}>
       <summary>Medidas do perfil</summary>
       <CardGrid className="team-home__metrics" layout="metrics">{measurements.map(({ id, label, value, validTrainings, totalTrainings }) =>
-        <KpiCard key={id} icon={Crosshair} label={label} value={value === null ? "Sem dados" : numberLabel(value)}
+        <KpiCard key={id} label={label} value={value === null ? "Sem dados" : numberLabel(value)}
           detail={trainingCoverage(validTrainings, totalTrainings)} />)}</CardGrid>
     </details>}
     <CriterionHighlights performance={performance} />
@@ -130,19 +129,19 @@ export function TeamHome({ state, team, onOpenTraining }) {
 
   return <div className="page-stack coach-experience team-home">
     <CardGrid className="team-home__kpis" columns={4} label="Resumo da equipe">
-      <KpiCard icon={Users} label="Atletas" value={stats.athletesCount} />
-      <KpiCard icon={CalendarDays} label="Treinos" value={stats.trainingsCount} />
-      <KpiCard icon={Activity} label="Presença média" value={performance.presenceAverage === null ? "—" : percent(performance.presenceAverage)} />
-      <KpiCard icon={BarChart3} label="Desempenho médio" value={scoreLabel(performance.averageScore)} />
+      <KpiCard label="Atletas" value={stats.athletesCount} />
+      <KpiCard label="Treinos" value={stats.trainingsCount} />
+      <KpiCard label="Presença média" value={performance.presenceAverage === null ? "—" : percent(performance.presenceAverage)} />
+      <KpiCard label="Desempenho médio" value={scoreLabel(performance.averageScore)} />
     </CardGrid>
     <div className="team-home__grid">
       <TeamEvolutionChart key={team.id} views={views} />
       <LastTraining key={team.id} training={last} highlights={highlights} onOpenTraining={onOpenTraining} />
     </div>
     {futsal ? <div className="team-home__role-grid">
-      {positionViews.map(({ id, label, icon, performance: scoped }) => <PerformancePanel key={id}
-        title={`Desempenho — ${label}`} icon={icon} performance={scoped} role={id} records={records} team={team} />)}
-    </div> : <PerformancePanel title="Desempenho da equipe" icon={BarChart3} performance={performance} />}
+      {positionViews.map(({ id, label, performance: scoped }) => <PerformancePanel key={id}
+        title={`Desempenho — ${label}`} performance={scoped} role={id} records={records} team={team} />)}
+    </div> : <PerformancePanel title="Desempenho da equipe" performance={performance} />}
     <AverageRankings key={team.id} rankings={rankings} lastRankings={sessionRankings} athletes={athletes} trainings={trainings} />
   </div>;
 }

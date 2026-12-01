@@ -24,7 +24,13 @@ test("URLs representam perfis, equipes e registros sem estado temporário", () =
     assert.equal(routeError(route, state, coach), "");
   }
   assert.equal(parseRoute("#/coach/teams/t1/trainings/new").createTraining, true);
-  assert.equal(routePath("coach-trainings"), "/coach/teams");
+  assert.equal(routePath("coach-trainings"), "/treinador");
+  for (const [old, canonical] of [["/coach/teams/t1/trainings/new", "/treinador/equipes/t1/treinos/novo"],
+    ["/athlete/search", "/atleta/buscar-equipe"], ["/coach/teams/t1/athletes/a1", "/treinador/equipes/t1/atletas/a1"]]) {
+    assert.equal(parseRoute(old).redirect, canonical);
+    assert.equal(parseRoute(canonical).redirect, undefined);
+    assert.equal(parseRoute(old).view, parseRoute(canonical).view);
+  }
 });
 
 test("URLs inválidas, equipes alheias e registros de outra equipe são rejeitados", () => {
