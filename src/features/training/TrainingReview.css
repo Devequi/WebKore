@@ -9,7 +9,7 @@
 .training-review h3 { font-size: var(--text-lg); }
 .review-fields { border: 0; padding: 0; }
 .review-information, .review-progress-panel, .review-identity, .review-qualitative, .review-measures, .review-extra {
-  min-width: 0; padding: .65rem var(--space-md); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-lg);
+  min-width: 0; padding: .65rem var(--space-md); background: var(--surface); border: 0; border-radius: var(--radius-lg);
 }
 .review-information { display: grid; gap: var(--space-xs); }
 .review-facts { gap: var(--space-xs) 0; color: var(--muted-strong); font-size: var(--text-sm); }
@@ -21,7 +21,8 @@
 .review-progress .button span, .review-picker-trigger { display: inline-flex; align-items: center; gap: var(--space-xs); }
 .review-progress .button[aria-expanded=true] svg { transform: rotate(180deg); }
 .review-roster { margin-top: var(--space-sm); }
-.review-roster-list button, .review-picker-trigger, .review-stepper button { background: var(--surface-strong); color: var(--ink); border: 1px solid var(--line-strong); border-radius: var(--control-radius); font: inherit; cursor: pointer; }
+.review-roster-list button, .review-picker-trigger, .review-stepper button { background: var(--surface-strong); color: var(--ink); border: 0; border-radius: var(--control-radius); font: inherit; cursor: pointer; }
+.review-stepper button:enabled:hover, .review-picker-trigger:enabled:hover { background: var(--surface-hover); }
 .review-roster-list button, .review-picker-trigger { padding: var(--space-xs) var(--space-sm); min-height: 2.25rem; max-width: 100%; overflow-wrap: anywhere; }
 .review-roster-list button[aria-pressed=true], .review-picker-popup li[aria-selected=true] { background: var(--selected); }
 .review-navigation { display: grid; grid-template-columns: auto minmax(0,1fr) auto auto; gap: var(--space-sm); align-items: center; }
