@@ -104,6 +104,18 @@ export function TrainingsPage({ actions, state, team, initialTrainingId, createM
   }
 
 
+  const detail = initialTrainingId && aba === "history" && treinos.find(training => training.id === treinoAberto);
+  if (detail) return <div className="page-stack review-page">
+    {confirmation}
+    <nav aria-label="Ações do treino">
+      <Button variant="ghost" onClick={voltarAoHistorico}>Voltar aos treinos</Button>
+      <Button variant="ghost" onClick={abrirFormulario}>Cadastrar treino</Button>
+      <Button variant="ghost" onClick={() => deletarTreino(detail.id)}>Deletar treino</Button>
+    </nav>
+    {feedback && <p role={feedback.type === "error" ? "alert" : "status"}>{feedback.text}</p>}
+    <TrainingReview key={detail.id} training={detail} athletes={atletas} team={team} actions={actions} store={store} entries={entries} />
+  </div>;
+
   return (
     <div className="page-stack">
       {confirmation}

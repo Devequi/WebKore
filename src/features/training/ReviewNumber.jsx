@@ -67,5 +67,7 @@ export function ReviewNumber({ name, label = name, value, onChange, rating = fal
         value={value ?? ""} placeholder="—" onChange={event => onChange(event.target.value === "" ? null : Number(event.target.value))} />
       <StepButton label={`Aumentar ${label}`} disabled={value >= max} onStep={() => adjust(1)}>+</StepButton>
     </div>
+    {rating && <input type="range" aria-label={`Ajustar nota: ${name}`} min="0" max="10" step={step}
+      value={value ?? 5} onChange={event => onChange(Number(event.target.value))} />}
   </div>;
 }

@@ -270,18 +270,33 @@ define('CT-12', async ({ rig }, info) => {
 });
 
 define('CT-13', async ({ rig, page }, info) => {
+  info.slow(); // Exercita sete larguras, zoom, teclado e toque no mesmo treino.
   const fixture = await rig.setup(2); const training = await rig.training(fixture);
   await openTraining(page, fixture, training);
+  const participants = page.getByRole('button', { name: 'Ver participantes' });
+  await expect(participants).toHaveAttribute('aria-expanded', 'false');
+  await participants.click();
+  await expect(page.locator('.review-roster-list button')).toHaveCount(2);
+  await participants.click();
+  const identity = page.locator('.review-person strong');
+  const first = await identity.textContent();
+  await page.getByRole('button', {name:'Próximo atleta', exact:true}).click();
+  await expect(identity).not.toHaveText(first);
+  await page.getByRole('button', {name:'Atleta anterior'}).click();
+  await expect(identity).toHaveText(first);
+  await page.getByRole('button', {name:'Próximo pendente'}).click();
+  await expect(identity).not.toHaveText(first);
   for (const athlete of fixture.athletes) {
     await selectAthlete(page, athlete.user.name);
-    const fields = page.locator('.review-ratings input');
+    const fields = page.locator('.review-ratings input[type=number]');
     await expect(fields).toHaveCount(4);
     for (const field of await fields.all()) await expect(field).toHaveValue('5');
-    await expect(page.getByRole('button', { name: 'Salvar avaliação', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeEnabled();
   }
   const review = page.locator('.review-individual');
   for (const width of [320, 375, 430, 768, 1024, 1366, 1920]) {
     await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: [375, 1024, 1920].includes(width) ? 'light' : 'dark' });
     if (width === 320) await review.locator('summary').filter({ hasText: 'Estatísticas do goleiro' }).click();
     await expect.poll(() => review.evaluate(root => {
       return document.documentElement.scrollWidth <= innerWidth && [...root.querySelectorAll('button,input,select,label,h4,summary,.review-number')]
@@ -312,7 +327,9 @@ define('CT-13', async ({ rig, page }, info) => {
   expect(await count.evaluate(el => el.validity.rangeUnderflow)).toBe(true);
   await count.fill('');
   const reflex = review.getByLabel('Nota: Reflexos', { exact: true });
-  await reflex.fill('8.2');
+  const slider = review.getByRole('slider', { name: 'Ajustar nota: Reflexos' });
+  await slider.fill('8.2');
+  await expect(reflex).toHaveValue('8.2');
   await review.getByRole('button', { name: 'Aumentar Nota: Reflexos', exact: true }).click();
   await expect(reflex).toHaveValue('8.3');
   await review.getByRole('button', { name: 'Diminuir Nota: Reflexos', exact: true }).click();
@@ -394,7 +411,8 @@ define('CT-14', async ({ rig, page }, info) => {
     await page.getByRole('spinbutton', { name: `Quantidade: ${metric}`, exact: true }).fill(quantity);
     if (index === 0) {
       const address = page.url();
-      const picker = page.getByRole("combobox", {name:"Selecionar atleta"});
+      await page.getByRole("button", {name:"Selecionar atleta"}).click();
+      const picker = page.getByRole("combobox", {name:"Buscar atleta pelo nome"});
       await picker.fill("inexistente CT20");
       await expect(page.getByText("Nenhum atleta encontrado.")).toBeVisible();
       await picker.press("Escape");
@@ -405,27 +423,34 @@ define('CT-14', async ({ rig, page }, info) => {
       await expect(page.getByLabel("Nota: Posicionamento", {exact:true})).toHaveValue(score);
       await expect(page.getByLabel("Quantidade: " + metric, {exact:true})).toHaveValue(quantity);
     }
-    const selector = page.getByLabel('Selecionar atleta');
+    const selector = page.getByRole('button', {name:'Selecionar atleta'});
     await selector.click();
     const nextName = await page.getByRole('option', { selected: true }).evaluate(el => el.nextElementSibling?.querySelector('b').textContent);
     await selector.press('Escape');
-    const save = page.getByRole('button', { name: nextName ? 'Salvar e próximo atleta' : 'Salvar avaliação', exact: true });
+    const save = page.getByRole('button', { name: nextName ? 'Salvar e avançar' : 'Salvar', exact: true });
     if (index === 0) {
       await page.route('**/api/trainings/*/athletes/*', route => route.fulfill({ status: 503, json: { message: 'Tente novamente.' } }), { times: 1 });
       await save.click();
       await expect(page.locator('.review-individual').getByRole('alert')).toContainText('mantidas');
-      await expect(selector).toHaveValue(fixture.athletes[index].user.name);
+      await expect(page.locator('.review-person strong')).toHaveText(fixture.athletes[index].user.name);
       await expect(page.getByLabel('Nota: Posicionamento', { exact: true })).toHaveValue(score);
     }
     await save.click();
     await expect(page.locator('.review-individual').getByRole('status')).toContainText('salvo.');
-    if (nextName) await expect(selector).toHaveValue(nextName);
+    if (nextName) await expect(page.locator('.review-person strong')).toHaveText(nextName);
     await expect(page.getByRole('progressbar', { name: 'Atletas avaliados' })).toHaveAttribute('value', String(index + 1));
   }
   await selectAthlete(page, fixture.athletes[2].user.name);
-  await page.getByRole('checkbox', { name: 'Participou do treino', exact: true }).uncheck();
-  await page.getByRole('button', { name: 'Salvar avaliação', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Presente', exact: true }).uncheck();
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.locator('.review-individual').getByRole('status')).toContainText('salvo.');
+  await expect(page.getByRole('slider').first()).toBeDisabled();
+  await page.getByRole('button', {name:'Selecionar atleta'}).click();
+  await page.getByLabel('Somente pendentes').check();
+  await expect(page.getByRole('option')).toHaveCount(0);
+  await page.getByLabel('Somente pendentes').uncheck();
+  await page.getByRole('heading', {name:'Avaliação de treino'}).click();
+  await expect(page.getByRole('dialog', {name:'Seleção de atleta'})).toBeHidden();
   const rows = await rig.prisma.trainingRecord.findMany({ where: { trainingId: training.id }, include: { evaluation: { include: { criteria: true } }, measurements: true } });
   for (const [index, score, mean, metric, quantity] of [[0, 8, 5.75, 'Gols', 3], [1, 6, 5.25, 'Defesas', 2]]) {
     const row = rows.find(item => item.athleteId === fixture.athletes[index].user.id);
@@ -449,24 +474,23 @@ define('CT-15', async ({ rig, page }, info) => {
   const fixture = await rig.setup(1); await rig.training(fixture, 'Treino CT20 A'); await rig.training(fixture, 'Treino CT20 B', undefined, '2026-11-17');
   await session(page, fixture.coach, teamPath(fixture.team, '/trainings'));
   await summary(page, 'Treino CT20 A').click();
-  await expect(summary(page, 'Treino CT20 A')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('heading', {name:'Avaliação de treino'})).toBeVisible();
   await page.getByRole('spinbutton', { name: 'Nota: Posicionamento', exact: true }).fill('8');
-  await page.getByRole('heading', { name: '3. Avaliação individual', exact: true }).click();
-  await expect(summary(page, 'Treino CT20 A')).toHaveAttribute('aria-expanded', 'true');
-  await summary(page, 'Treino CT20 A').click();
+  await expect(page.getByRole('spinbutton', { name: 'Nota: Posicionamento', exact: true })).toHaveValue('8');
+  await page.getByRole('button', {name:'Voltar aos treinos'}).click();
   await expect(summary(page, 'Treino CT20 A')).toHaveAttribute('aria-expanded', 'false');
   await summary(page, 'Treino CT20 A').click();
   await expect(page.getByRole('spinbutton', { name: 'Nota: Posicionamento', exact: true })).toHaveValue('8');
-  await page.getByRole('button', { name: 'Recolher treino', exact: true }).click();
+  await page.getByRole('button', { name: 'Voltar aos treinos', exact: true }).click();
   await summary(page, 'Treino CT20 B').click();
-  await page.getByRole('button', { name: 'Recolher treino', exact: true }).click();
+  await page.getByRole('button', { name: 'Voltar aos treinos', exact: true }).click();
   await page.goBack();
-  await expect(summary(page, 'Treino CT20 B')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('heading', {name:'Avaliação de treino'})).toBeVisible();
   await page.goForward();
   await expect(summary(page, 'Treino CT20 B')).toHaveAttribute('aria-expanded', 'false');
   await page.setViewportSize({ width: 390, height: 844 });
   await summary(page, 'Treino CT20 A').click();
-  await page.getByRole('button', { name: 'Recolher treino', exact: true }).click();
+  await page.getByRole('button', { name: 'Voltar aos treinos', exact: true }).click();
   await expect(page).toHaveURL(/\/treinos$/);
   expect(await rig.prisma.evaluation.count({ where: { record: { training: { teamId: fixture.team.id } } } })).toBe(0);
   obtained(info, 'Dois treinos abriram/recolheram, campos não fecharam painel, rascunho 8 foi preservado sem gravação e Voltar/Avançar/mobile mantiveram URLs válidas.');
@@ -595,7 +619,7 @@ define('CT-20', async ({ rig, page }, info) => {
     await page.getByRole('button', { name: 'Gerenciar', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${fixture.team.id}$`));
     await page.goto(`/#${teamPath(fixture.team, `/trainings/${training.id}`)}`);
-    await expect(page.getByRole('button', { name: 'Recolher treino', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Voltar aos treinos', exact: true })).toBeVisible();
     await layout();
   }
   await session(page, fixture.athletes[0], `/athlete/teams/${fixture.team.id}`);

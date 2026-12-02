@@ -151,23 +151,27 @@ try {
       if (name === 'training-review') {
         const section = page.locator('.review-individual');
         const picker = section.getByRole('combobox');
-        await picker.click();
+        const trigger = section.getByRole('button', {name:'Selecionar atleta'});
+        await trigger.click();
         await picker.fill('sem correspondência');
         await section.getByText('Nenhum atleta encontrado.').waitFor();
         await picker.press('Escape');
         await section.getByRole('button', { name: 'Próximo pendente' }).click();
-        assert.equal(await picker.inputValue(), keeper.name);
-        const note = section.locator('.review-ratings input').first();
+        assert.equal(await section.locator('.review-person strong').textContent(), keeper.name);
+        const note = section.locator('.review-ratings input[type=number]').first();
         await note.fill('7');
+        await trigger.click();
         await picker.fill('Marina');
         await picker.press('Enter');
-        assert.equal(await picker.inputValue(), athlete.name);
+        assert.equal(await section.locator('.review-person strong').textContent(), athlete.name);
+        await trigger.click();
         await section.getByLabel('Somente pendentes').check();
-        assert.equal(await picker.inputValue(), keeper.name);
+        await section.getByRole('option').filter({hasText:keeper.name}).click();
+        assert.equal(await section.locator('.review-person strong').textContent(), keeper.name);
         assert.equal(await note.inputValue(), '7');
-        await section.getByLabel('Participou do treino').uncheck();
-        await section.getByText('Atleta ausente.').waitFor();
-        await section.getByLabel('Participou do treino').check();
+        await section.getByLabel('Presente', {exact:true}).uncheck();
+        assert.ok(await note.isDisabled());
+        await section.getByLabel('Ausente', {exact:true}).check();
         assert.equal(await note.inputValue(), '7');
         assert.ok(await section.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
       }

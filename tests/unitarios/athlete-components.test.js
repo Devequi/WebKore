@@ -323,7 +323,7 @@ test("configuração exibe somente um dos dois perfis e separa tipos sem pesos",
   assert.match(settings, /Salvar perfis de avaliação/);
 });
 
-test("revisão inicia em 5, mantém pendências explícitas e oculta avaliação de ausentes", async () => {
+test("revisão inicia em 5, mantém pendências explícitas e desabilita a avaliação de ausentes", async () => {
   const { TrainingReview } = await server.ssrLoadModule("/src/features/training/TrainingReview.jsx");
   const team = { id: "t", name: "Equipe", modality: "Futsal" };
   const props = { team, training: { id: "r", date: "2026-11-06", type: "Misto", athletes: {
@@ -331,20 +331,20 @@ test("revisão inicia em 5, mantém pendências explícitas e oculta avaliação
     b: { present: false, modality: "Futsal", role: "OUTFIELD", position: "Ala", ratings: {} }
   } }, athletes: [{ id: "a", name: "Ana", position: "Goleiro" }, { id: "b", name: "Bruno", position: "Ala" }], actions: {}, drafts: {}, setDrafts() {} };
   const html = render(TrainingReview, props);
-  assert.equal((html.match(/value="5"/g) || []).length, 4);
+  assert.equal((html.match(/type="number"[^>]*value="5"/g) || []).length, 4);
   assert.match(html, /Atletas avaliados/);
   assert.doesNotMatch(html, /Notas iniciais: 5/);
-  assert.match(html, /role="combobox"/);
-  assert.match(html, /Somente pendentes/);
+  assert.equal((html.match(/type="range"[^>]*value="5"/g) || []).length, 4);
+  assert.match(html, /aria-haspopup="dialog"[^>]*>Selecionar atleta/);
   assert.match(html, /Estatísticas do goleiro/);
   assert.match(html, /button[^>]*disabled/);
-  assert.match(html, /Salvar e próximo atleta/);
+  assert.match(html, /Salvar e avançar/);
   assert.doesNotMatch(html, /4\. Revisão e salvamento|review-summary|atleta\(s\) avaliado\(s\) ou revisado\(s\)/);
   assert.doesNotMatch(html, /Finalização e ataque/);
   props.training.athletes.a.present = false;
   const absent = render(TrainingReview, props);
-  assert.doesNotMatch(absent, /type="number"/);
-  assert.match(absent, /Atleta ausente/);
+  assert.match(absent, /<fieldset disabled/);
+  assert.match(absent, /Ausente/);
 });
 
 test("histórico aberto oferece recolhimento e mantém somente a avaliação individual e o salvamento", async () => {
@@ -355,9 +355,9 @@ test("histórico aberto oferece recolhimento e mantém somente a avaliação ind
     memberships: athletes.map(athlete => ({ teamId: "t", athleteId: athlete.id, status: "approved", position: "Ala" })),
     trainings: [{ id: "w", teamId: "t", date: "2026-11-18", type: "Misto", athletes: records }] };
   const page = render(TrainingsPage, { team, state, actions: {}, initialTrainingId: "w", onNavigateTraining() {} });
-  assert.match(page, /aria-expanded="true"/);
-  assert.match(page, /Recolher treino/);
-  assert.match(page, /Salvar e próximo atleta/);
+  assert.match(page, /aria-expanded="false"/);
+  assert.match(page, /Voltar aos treinos/);
+  assert.match(page, /Salvar e avançar/);
   assert.doesNotMatch(page, /Revisão e salvamento|review-summary/);
   const { TrainingReview } = await server.ssrLoadModule("/src/features/training/TrainingReview.jsx");
   const confirmed = render(TrainingReview, { team, training: state.trainings[0], athletes, actions: {}, setDrafts() {},
@@ -365,7 +365,7 @@ test("histórico aberto oferece recolhimento e mantém somente a avaliação ind
       Posicionamento: 8, "Tomada de decisão": 7, "Trabalho em equipe": 9, "Disciplina tática": 6
     }, measurements: {} }])) });
   assert.doesNotMatch(confirmed, /<ul|review-summary|Revisão e salvamento/);
-  const saveButton = confirmed.match(/<button[^>]*><span>Salvar e próximo atleta<\/span><\/button>/)?.[0];
+  const saveButton = confirmed.match(/<button[^>]*><span>Salvar e avançar<\/span><\/button>/)?.[0];
   assert.ok(saveButton);
   assert.doesNotMatch(saveButton, /disabled/);
 });

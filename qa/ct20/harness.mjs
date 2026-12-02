@@ -96,12 +96,12 @@ export async function session(page, account, path) {
 export const teamPath = (team, suffix = '') => `/coach/teams/${team.id}${suffix}`;
 export async function openTraining(page, fixture, training) {
   await session(page, fixture.coach, teamPath(fixture.team, `/trainings/${training.id}`));
-  await expect(page.getByRole('heading', { name: '3. Avaliação individual', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Avaliação de treino', exact: true })).toBeVisible();
 }
 export async function selectAthlete(page, name) {
-  const picker = page.getByRole('combobox', { name: 'Selecionar atleta' });
-  await picker.click();
+  await page.getByRole('button', { name: 'Selecionar atleta' }).click();
+  const picker = page.getByRole('combobox', { name: 'Buscar atleta pelo nome' });
   await picker.fill(name);
   await page.getByRole('option').filter({ has: page.getByText(name, { exact: true }) }).click();
-  await expect(picker).toHaveValue(name);
+  await expect(page.locator('.review-person strong')).toHaveText(name);
 }
