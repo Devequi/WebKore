@@ -1,7 +1,5 @@
-import { recordScore, positionRankings } from "../../../shared/evaluations.js";
-import { normalizeModality } from "../../../shared/criteria.js";
+import { recordScore, calculateTeamRanking } from "../../../shared/evaluations.js";
 import { average } from "../../utils/formatters.js";
-import { getBestAthlete } from "../../features/performance/model/athleteHighlights.js";
 
 export function getCoachTeams(state, coachId) {
   return state.teams.filter((team) => team.coachId === coachId);
@@ -55,9 +53,10 @@ export function getTeamStats(state, teamId) {
     Object.values(training.athletes || {}).filter((record) => typeof record?.present === "boolean").map((record) => (record.present ? 100 : 0))
   );
   const ratingValues = trainings.flatMap((training) => Object.values(training.athletes || {}).filter((record) => Object.values(record?.ratings || {}).some(Number.isFinite)).map(getRecordAverage));
-  const rankings = normalizeModality(state.teams?.find((team) => team.id === teamId)?.modality) === "Futsal"
-    ? state.teamRankings?.[teamId] ?? positionRankings(athletes, trainings) : null;
-  const bestAthlete = rankings ? null : getBestAthlete(athletes, trainings);
+  const team = state.teams?.find(item => item.id === teamId) ?? { id: teamId };
+  const cached = state.teamRankings?.[teamId];
+  const rankings = cached?.insufficient ? cached : calculateTeamRanking(team, athletes, trainings);
+  const bestAthlete = rankings.TEAM?.[0] ?? null;
 
   return {
     athletesCount: athletes.length,

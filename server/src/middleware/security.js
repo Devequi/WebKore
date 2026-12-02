@@ -1,6 +1,36 @@
 import { rateLimit } from "express-rate-limit";
 import { HttpError } from "../lib/validation.js";
 import { randomUUID } from "node:crypto";
+import { isIP } from "node:net";
+
+export function configureProxy(app) {
+  const railway = Boolean(process.env.RAILWAY_ENVIRONMENT_ID);
+  if (process.env.TRUST_PROXY) {
+    const peers = process.env.TRUST_PROXY.split(",").map(value => value.trim());
+    for (const peer of peers) {
+      const [address, prefix, ...rest] = peer.split("/");
+      if (peer !== "loopback" && (!isIP(address) || rest.length || (prefix !== undefined &&
+        (!/^[1-9]\d*$/.test(prefix) || Number(prefix) > (isIP(address) === 4 ? 32 : 128)))))
+        throw new Error("TRUST_PROXY deve conter endereços IP ou redes de ingresso verificadas.");
+    }
+    app.set("trust proxy", peers);
+  }
+  const trusted = app.get("trust proxy fn");
+  app.use((req, _res, next) => {
+    const peer = req.socket.remoteAddress;
+    // Express resolves X-Forwarded-For. Never accept a second, conflicting chain.
+    delete req.headers.forwarded;
+    if (!trusted(peer, 0)) {
+      for (const key of ["x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-real-ip"]) delete req.headers[key];
+    } else if (railway) {
+      // Railway identifies the caller of its edge (possibly Vercel) with X-Real-IP.
+      const client = req.headers["x-real-ip"];
+      if (typeof client === "string" && isIP(client)) req.headers["x-forwarded-for"] = client;
+      else delete req.headers["x-forwarded-for"];
+    }
+    next();
+  });
+}
 
 export function securityEvents(request, response, next) {
   const requestId = randomUUID();

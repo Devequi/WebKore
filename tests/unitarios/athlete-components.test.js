@@ -237,8 +237,9 @@ test("último treino mostra destaque da sessão e melhor atleta ocupa um card in
   assert.match(latest, /8,5\/10/);
   assert.doesNotMatch(latest, /Destaque da equipe|Melhor atleta|<strong>Ana<\/strong>/);
   const best = html.split('class="panel best-athlete-panel"')[1].split('</section>')[0];
-  assert.match(best, /class="team-home__ranking-athlete">Ana<\/span>/);
-  assert.match(best, /aria-label="Média: 9,0 de 10">9,0<\/strong>/);
+  assert.match(best, /Ana/);
+  assert.match(best, /Avaliações insuficientes para classificação/);
+  assert.doesNotMatch(best, /1º/);
   const summary = html.split('aria-label="Resumo da equipe"')[1].split("</section>")[0];
   assert.equal((summary.match(/class="kpi-card"/g) || []).length, 4);
   assert.match(html, /Desempenho médio<\/p><strong>7,3\/10/);
@@ -253,7 +254,7 @@ test("último treino mostra destaque da sessão e melhor atleta ocupa um card in
   const empty = render(TeamHome, { team, state: { ...state, trainings: [{ id: "3", date: "2026-10-03", teamId: "t", athletes: { a: null } }] } });
   assert.match(empty, /Não avaliado/);
   assert.doesNotMatch(empty, /Destaques do treino/);
-  assert.match(empty, /Ainda não há avaliações suficientes/);
+  assert.match(empty, /Avaliações insuficientes para classificação/);
 });
 
 test("perfil pessoal do treinador funciona sem equipes e não existe nas configurações da equipe", () => {

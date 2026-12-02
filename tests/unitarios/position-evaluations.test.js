@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { aggregateGoalkeeperStats, evaluationRole, goalkeeperIndicators, MIN_RANKING_EVALUATIONS, positionRankings, profileFor, recordScore, validateGoalkeeperStats, validateProfile, weightedEvaluation, initialRatings, criteriaFor, validateTypedCriteria, validateMeasurements } from '../../shared/evaluations.js';
+import { aggregateGoalkeeperStats, evaluationRole, goalkeeperIndicators, MIN_RANKING_EVALUATIONS, calculateTeamRanking, profileFor, recordScore, validateGoalkeeperStats, validateProfile, weightedEvaluation, initialRatings, criteriaFor, validateTypedCriteria, validateMeasurements } from '../../shared/evaluations.js';
 import { prepareEvaluation, recordContext } from '../../server/src/domain/evaluations.js';
 import { toClientTraining } from '../../server/src/lib/serializers.js';
 import { athletePerformance } from '../../src/features/performance/model/athletePerformance.js';
@@ -87,17 +87,29 @@ test('legacy evaluations keep original scores without invented criteria or ranki
   assert.equal(recordScore(result), 5);
   assert.deepEqual(result.criteriaSnapshot, []);
   assert.equal(result.position, null);
-  assert.deepEqual(positionRankings([{ id: 'a' }], [{ athletes: { a: result } }]), { OUTFIELD: [], GOALKEEPER: [] });
+  assert.deepEqual(calculateTeamRanking(team, [{ id: 'a' }], [{ teamId: team.id, athletes: { a: result } }]).GOALKEEPER, []);
 });
 test('rankings separate roles, enforce minimum and deterministic ties, and ignore invalid records', () => {
   const athletes = [{ id: 'b' }, { id: 'a' }, { id: 'line' }, { id: 'once' }];
-  const trainings = Array.from({ length: MIN_RANKING_EVALUATIONS }, () => ({ athletes: { a: weighted(), b: weighted(), line: { ...weighted(), role: 'OUTFIELD' } } }));
+  const trainings = Array.from({ length: MIN_RANKING_EVALUATIONS }, () => ({ teamId: team.id, athletes: { a: weighted(), b: weighted(), line: { ...weighted(), role: 'OUTFIELD' } } }));
   trainings[0].athletes.once = { ...weighted(), finalScore: 10 };
   trainings[0].athletes.invalid = { ...weighted(), finalScore: NaN };
-  const ranks = positionRankings(athletes, trainings);
+  const ranks = calculateTeamRanking(team, athletes, trainings);
   assert.deepEqual(ranks.GOALKEEPER.map((a) => a.id), ['a', 'b']);
   assert.equal(ranks.GOALKEEPER[0].evaluationCount, 3);
   assert.deepEqual(ranks.OUTFIELD.map((a) => a.id), ['line']);
+});
+
+test('referências independentes conservam a nota ponderada histórica e descartam snapshots incompletos', () => {
+  const athletes = [{ id: 'g', position: 'Ala' }, { id: 'l', position: 'Fixo' }];
+  const line = { role: 'OUTFIELD', evaluationSource: 'AVERAGE', finalScore: 0,
+    ratings: { Marca: 0 }, criteriaSnapshot: [{ name: 'Marca', score: 0 }] };
+  const trainings = Array.from({ length: 3 }, () => ({ teamId: team.id, athletes: { g: weighted(), l: line } }));
+  trainings.push({ teamId: team.id, athletes: { g: { ...weighted(), ratings: { Reflexos: 10 } } } });
+  const result = calculateTeamRanking(team, athletes, trainings);
+  assert.deepEqual(result.GOALKEEPER.map(row => [row.score, row.adjustedScore, row.evaluationCount]), [[7.2, 7.2, 3]]);
+  assert.deepEqual(result.OUTFIELD.map(row => [row.score, row.adjustedScore, row.evaluationCount]), [[0, 0, 3]]);
+  assert.equal(result.insufficient.OUTFIELD[0].id, 'g');
 });
 test('dashboards and reports use weighted final scores and export historical context', () => {
   const record = { ...weighted(), present: true, metrics: { Defesas: 0, Passes: null }, goalkeeperStats: { saves: 4, goalsConceded: 1 } };

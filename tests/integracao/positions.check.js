@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { issueSession } from '../../server/src/auth/sessions.js';
 import { createApp } from '../../server/src/app.js';
 import { prisma } from '../../server/src/db/prisma.js';
-import { profileFor, positionRankings, recordScore } from '../../shared/evaluations.js';
+import { profileFor, calculateTeamRanking, recordScore } from '../../shared/evaluations.js';
 import { teamReportRows } from '../../src/features/teams/reports.js';
 const models = ['authSession', 'user', 'team', 'membership', 'training', 'trainingRecord', 'evaluation', 'sportMetric', 'evaluationProfile', 'profileCriterion', 'evaluationCriterion', 'goalkeeperStats', 'trainingMeasurement'];
 const snapshot = () => Promise.all(models.map(async (model) => ({ model, digest: createHash('sha256').update(JSON.stringify(await prisma[model].findMany({ orderBy: { id: 'asc' } }))).digest('hex') })));
@@ -92,12 +92,14 @@ try {
   const nextRatings = Object.fromEntries(profiles.find((p) => p.role === 'OUTFIELD').criteria.filter((item) => item.kind === 'QUALITATIVE').map((item) => [item.name, 6]));
   await request(`/trainings/${newTraining.id}/athletes/${keeper.id}`, 'PATCH', { ratings: nextRatings });
   // Legacy data is explicitly legacy, stays readable and is excluded from consolidated futsal rankings.
-  const legacy = await prisma.training.create({ data: { teamId: team.id, date: new Date('2026-10-01'), type: 'MIXED', records: { create: { athleteId: keeper.id, evaluation: { create: { technique: 10, physicalCondition: 0, participation: 6, teamwork: 8 } } } } } });
+  const member = await prisma.membership.findUniqueOrThrow({ where: { teamId_athleteId: { teamId: team.id, athleteId: keeper.id } } });
+  const legacy = await prisma.training.create({ data: { teamId: team.id, date: new Date('2026-10-01'), type: 'MIXED', records: { create: { membershipId: member.id, athleteId: keeper.id, evaluation: { create: { technique: 10, physicalCondition: 0, participation: 6, teamwork: 8 } } } } } });
   const state = (await request('/auth/me')).state;
   const legacyRecord = state.trainings.find((t) => t.id === legacy.id).athletes[keeper.id];
   assert.equal(legacyRecord.evaluationSource, 'LEGACY'); assert.equal(recordScore(legacyRecord), 6); assert.deepEqual(legacyRecord.criteriaSnapshot, []);
-  assert.deepEqual(positionRankings([{ id: keeper.id }, { id: line.id }], state.trainings), { OUTFIELD: [], GOALKEEPER: [] });
-  assert.deepEqual(state.teamRankings[team.id], { OUTFIELD: [], GOALKEEPER: [] });
+  assert.deepEqual(state.teamRankings[team.id].OUTFIELD, []);
+  assert.deepEqual(state.teamRankings[team.id].GOALKEEPER, []);
+  assert.equal(state.teamRankings[team.id].insufficient.GOALKEEPER[0].evaluationCount, 1);
   const rows = teamReportRows(state, team);
   assert.equal(rows.length, 5); // header + two records in match + new training + legacy
   assert.equal(rows.find((row) => row[13] === training.id && row[14] === keeper.id)[8], 'Goleiro');
@@ -165,6 +167,11 @@ try {
   const nextSaved = await request(nextPath, 'PATCH', { ratings: newRatings, measurements:{[quant[0].id]:80} });
   assert.equal(nextSaved.athletes[keeper.id].finalScore,9);
   assert.equal(nextSaved.athletes[keeper.id].measurements.find(item=>item.criterionId===quant[0].id).name,'Finalizações totais');
+  const refreshed = (await request('/auth/me')).state;
+  const members = refreshed.teams.find(item => item.id === team.id).athletes;
+  assert.deepEqual(refreshed.teamRankings[team.id], calculateTeamRanking(team, members, refreshed.trainings));
+  assert.equal(refreshed.teamRankings[team.id].OUTFIELD[0].evaluationCount, 3);
+  assert.equal(refreshed.teamRankings[team.id].OUTFIELD[0].adjustedScore, 6.5);
   const exported = teamReportRows((await request('/auth/me')).state,team);
   assert.match(exported.find(row=>row[13]===next.id)[7],/Finalizações totais: 80/);
   const privateMeasurements = (await request('/auth/me','GET',undefined,keeper)).state.trainings.find(t=>t.id===next.id).athletes[keeper.id].measurements;
@@ -198,7 +205,7 @@ try {
   await request(emptyPath,'PATCH',{measurements:{[quant[0].id]:1}},coach,400);
   const oldCriteria = [{ name: 'Old A', weight: 80, score: 10, order: 0 }, { name: 'Old B', weight: 20, score: 0, order: 1 }];
   const historical = await prisma.training.create({ data: { teamId: team.id, date: new Date('2026-10-02'), type: 'MIXED', records: { create: {
-    athleteId: keeper.id, present: true, evaluation: { create: { source: 'WEIGHTED', modality: 'Futsal', position: 'Goleiro', role: 'GOALKEEPER', finalScore: 8, criteria: { create: oldCriteria } } }
+    membershipId: member.id, athleteId: keeper.id, present: true, evaluation: { create: { source: 'WEIGHTED', modality: 'Futsal', position: 'Goleiro', role: 'GOALKEEPER', finalScore: 8, criteria: { create: oldCriteria } } }
   } } } });
   const historicalPatch = await request(`/trainings/${historical.id}/athletes/${keeper.id}`, 'PATCH', { ratings: { 'Old A': 5 } });
   assert.equal(historicalPatch.athletes[keeper.id].finalScore, 4);

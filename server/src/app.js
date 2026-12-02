@@ -3,7 +3,7 @@ import { createAvatarRouter } from "./routes/avatars.routes.js";
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
-import { allowedOrigins, originGuard, authenticationLimiters, securityEvents } from "./middleware/security.js";
+import { allowedOrigins, originGuard, authenticationLimiters, securityEvents, configureProxy } from "./middleware/security.js";
 import { getJwtSecret } from "./config/environment.js";
 import { getSessionSeconds } from "./auth/sessions.js";
 import { sendError } from "./lib/validation.js";
@@ -18,12 +18,7 @@ export function createApp({ avatarStorage } = {}) {
   const app = express();
   app.disable("x-powered-by");
   app.use(securityEvents);
-  // Confie somente no proxy explicitamente configurado; nunca em qualquer hop.
-  if (process.env.TRUST_PROXY) {
-    const proxies = process.env.TRUST_PROXY.split(",").map((value) => value.trim());
-    if (proxies.some((value) => ["true", "false", "0.0.0.0/0", "::/0", "0", "1"].includes(value))) throw new Error("TRUST_PROXY deve identificar somente proxies confiáveis por IP, subnet ou loopback.");
-    app.set("trust proxy", proxies);
-  }
+  configureProxy(app);
   const origins = allowedOrigins();
   const limits = authenticationLimiters();
   app.use(helmet({ strictTransportSecurity: process.env.NODE_ENV === "production" ? undefined : false }));

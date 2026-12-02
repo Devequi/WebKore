@@ -209,6 +209,7 @@
 .team-home__criterion-list dd { margin: 0; }
 
 .team-home__ranking-heading {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -222,15 +223,20 @@
 .team-home__ranking-list { margin: 0; padding: 0; list-style: none; }
 .team-home__ranking-list li {
   display: grid;
-  grid-template-columns: minmax(2rem, auto) minmax(0, 1fr) auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
   gap: var(--space-sm);
-  align-items: baseline;
+  align-items: center;
   padding: .6rem 0;
   font-variant-numeric: tabular-nums;
 }
 .team-home__ranking-list li + li { border-top: 1px solid var(--line); }
 .team-home__ranking-position { color: var(--muted-strong); font-size: var(--text-sm); }
 .team-home__ranking-athlete { min-width: 0; overflow-wrap: anywhere; }
+.team-home__ranking-list small { display: block; font-size: var(--text-sm); color: var(--muted-strong); font-weight: normal; }
+.team-home__ranking-list .avatar { width: 2rem; height: 2rem; font-size: var(--text-sm); }
+.ranking-info summary { display: grid; place-items: center; cursor: pointer; min-height: 36px; min-width: 32px; color: var(--muted-strong); }
+.ranking-info p { position: absolute; left: 0; z-index: 2; width: min(19rem, 100%); padding: var(--space-sm); border: 1px solid var(--line); background: var(--surface-strong); border-radius: var(--radius); }
+.team-home__ranking-athlete:last-child { grid-column: 3 / -1; }
 .team-home__ranking-list strong { color: var(--primary); white-space: nowrap; }
 .team-home__ranking-toggle {
   display: flex;

@@ -1,7 +1,7 @@
 import { CardGrid } from "../../components/ui/CardGrid.jsx";
 import { ChevronDown } from "lucide-react";
 import { normalizeModality, getTeamCriteria } from "../../../shared/criteria.js";
-import { criteriaFor, positionRankings } from "../../../shared/evaluations.js";
+import { criteriaFor, trainingPositionRankings } from "../../../shared/evaluations.js";
 import { GoalkeeperSummary } from "../evaluations/PositionEvaluation.jsx";
 import { TeamEvolutionChart } from "./components/TeamEvolutionChart.jsx";
 import { KpiCard } from "../../components/ui/KpiCard.jsx";
@@ -124,13 +124,12 @@ export function TeamHome({ state, team, onOpenTraining }) {
     performance,
     criteria: futsal ? [] : [...new Set([...getTeamCriteria(team, "qualitative"), ...performance.criteria])]
   }, ...positionViews];
-  const sessionRankings = futsal && last ? positionRankings(athletes, [last], 1) : null;
+  const sessionRankings = futsal && last ? trainingPositionRankings(athletes, last) : null;
   const highlight = futsal ? null : getTrainingHighlight(last, athletes);
   const highlights = sessionRankings ? roles.flatMap(({ id, label }) => {
     const leader = sessionRankings[id][0];
     return leader ? [{ ...leader, id, roleLabel: id === "GOALKEEPER" ? "Goleiro" : label }] : [];
   }) : highlight ? [{ ...highlight, roleLabel: last.athletes[highlight.id]?.position || highlight.position }] : [];
-  const rankings = futsal ? stats.rankings ?? positionRankings(athletes, trainings) : null;
 
   return <div className="page-stack coach-experience team-home">
     <CardGrid className="team-home__kpis" columns={4} label="Resumo da equipe">
@@ -147,6 +146,6 @@ export function TeamHome({ state, team, onOpenTraining }) {
       {positionViews.map(({ id, label, performance: scoped }) => <PerformancePanel key={id}
         title={`Desempenho — ${label}`} performance={scoped} role={id} records={records} team={team} />)}
     </div> : <PerformancePanel title="Desempenho da equipe" performance={performance} />}
-    <AverageRankings key={team.id} rankings={rankings} lastRankings={sessionRankings} athletes={athletes} trainings={trainings} />
+    <AverageRankings key={team.id} team={team} rankings={stats.rankings} lastRankings={sessionRankings} athletes={athletes} trainings={trainings} />
   </div>;
 }

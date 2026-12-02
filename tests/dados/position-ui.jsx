@@ -26,7 +26,7 @@ function QA() {
     <h1>WebKore: {role === 'GOALKEEPER' ? 'Goleiro' : 'Linha'}</h1>
     {view === 'evaluation' && <PositionEvaluationEditor key={role} record={record} team={team} onSave={save} />}
     {view === 'settings' && <PositionProfileSettings team={team} actions={{ updateTeam: async ({ patch }) => setTeam((t) => ({ ...t, ...patch })) }} />}
-    {view === 'dashboard' && <><GoalkeeperSummary records={[records.GOALKEEPER]} /><AverageRankings rankings={{ GOALKEEPER: [], OUTFIELD: [] }} athletes={[]} trainings={[]} /></>}
+    {view === 'dashboard' && <><GoalkeeperSummary records={[records.GOALKEEPER]} /><AverageRankings team={team} rankings={{ GOALKEEPER: [], OUTFIELD: [] }} athletes={[]} trainings={[]} /></>}
   </section></main></div>;
 }
 createRoot(document.getElementById('root')).render(<QA />);

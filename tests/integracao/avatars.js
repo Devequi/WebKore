@@ -42,8 +42,15 @@ export async function checkAvatars({ prisma, storage, base, athlete, coach }) {
   await prisma.team.delete({ where: { id: team.id } });
 
   const upload = storage.upload;
+  storage.upload = async () => { throw { http_code: 401, message: "Invalid cloud_name fixture" }; };
+  const authFailure = await post(athlete.token);
+  assert.equal(authFailure.status, 503);
+  const failureBody = await authFailure.json();
+  assert.equal(failureBody.requestId, authFailure.headers.get("x-request-id"));
+  assert.match(failureBody.message, /configuração/);
+  assert.equal(await current(athlete.user.id), first);
   storage.upload = async (id, data) => { await upload(id, data); throw new Error("Resposta perdida"); };
-  assert.equal((await post(athlete.token)).status, 500);
+  assert.equal((await post(athlete.token)).status, 502);
   assert.equal(await current(athlete.user.id), first);
   storage.upload = upload;
 

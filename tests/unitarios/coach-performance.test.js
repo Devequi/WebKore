@@ -23,7 +23,7 @@ test("média coletiva exclui notas ausentes, preserva zero e mantém peso por re
   assert.equal(result.best.name, "Participação");
   const state = { trainings, users: [{ id: "a" }, { id: "c" }], memberships: [{ teamId: "t", athleteId: "a", status: "approved" }, { teamId: "t", athleteId: "c", status: "approved" }] };
   assert.equal(getTeamStats(state, "t").averageScore, 23 / 3);
-  assert.equal(getTeamStats(state, "t").bestAthlete.id, "a");
+  assert.equal(getTeamStats(state, "t").bestAthlete, null);
 });
 test("treinos vazios não inventam notas nem evolução; datas repetidas continuam separadas", () => {
   const empty = teamPerformance([], "t");

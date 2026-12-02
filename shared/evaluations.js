@@ -1,4 +1,4 @@
-import { normalizeModality, criterionKey } from "./criteria.js";
+import { normalizeModality, criterionKey, getTeamCriteria } from "./criteria.js";
 
 export const PROFILE_VERSION = 2;
 export const evaluationProfiles = [["OUTFIELD", "Jogadores de Linha"], ["GOALKEEPER", "Goleiros"]];
@@ -147,9 +147,77 @@ export function recordScore(record) {
   const values = Object.values(record?.ratings || {}).filter((n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 10);
   return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
 }
-export function positionRankings(athletes, trainings, minimum = MIN_RANKING_EVALUATIONS) {
-  return Object.fromEntries(["OUTFIELD", "GOALKEEPER"].map((role) => [role, athletes.map((athlete) => {
-    const records = trainings.map((training) => training.athletes?.[athlete.id]).filter((record) => record?.role === role && ["WEIGHTED", "AVERAGE"].includes(record.evaluationSource) && recordScore(record) !== null);
-    return { ...athlete, score: records.length ? records.reduce((sum, record) => sum + recordScore(record), 0) / records.length : null, evaluationCount: records.length };
-  }).filter((athlete) => athlete.evaluationCount >= minimum).sort((a, b) => b.score - a.score || b.evaluationCount - a.evaluationCount || a.id.localeCompare(b.id))]));
+export function trainingPositionRankings(athletes, training) {
+  return Object.fromEntries(["OUTFIELD", "GOALKEEPER"].map(role => [role, athletes.flatMap(athlete => {
+    const record = training?.athletes?.[athlete.id];
+    if (record?.role !== role || record.present === false || !["WEIGHTED", "AVERAGE"].includes(record.evaluationSource)) return [];
+    const score = recordScore(record);
+    return score === null ? [] : [{ ...athlete, score, evaluationCount: 1 }];
+  }).sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))]));
+}
+
+export const RANKING_PRIOR_WEIGHT = 5;
+export function adjustedRankingScore(count, mean, reference, weight = RANKING_PRIOR_WEIGHT) {
+  if (!Number.isSafeInteger(count) || count < 1 || ![mean, reference, weight].every(Number.isFinite) || weight < 0) return null;
+  return mean + (reference - mean) * (weight / (count + weight));
+}
+
+const byAthleteId = (a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+const validGrade = value => Number.isFinite(value) && value >= 0 && value <= 10;
+function meanOf(values) {
+  // Center on the first observation so equal grades retain their exact value.
+  return values[0] + values.reduce((sum, value) => sum + (value - values[0]), 0) / values.length;
+}
+
+function rankingGrade(record, positional, legacyCriteria) {
+  if (!record || record.present === false || !record.ratings || typeof record.ratings !== "object" || Array.isArray(record.ratings)) return null;
+  const ratings = Object.values(record.ratings);
+  if (!ratings.length || !ratings.every(validGrade)) return null;
+  if (["WEIGHTED", "AVERAGE"].includes(record.evaluationSource)) {
+    const snapshot = record.criteriaSnapshot;
+    if (!Array.isArray(snapshot) || !snapshot.length || snapshot.length !== ratings.length ||
+      !snapshot.every(item => item && validGrade(item.score) && record.ratings[item.name] === item.score) ||
+      new Set(snapshot.map(item => item.name)).size !== snapshot.length) return null;
+  } else if (positional || ![undefined, "LEGACY"].includes(record.evaluationSource) ||
+    ratings.length !== legacyCriteria.length || !legacyCriteria.every(name => Object.hasOwn(record.ratings, name))) return null;
+  return recordScore(record);
+}
+
+// Both the API and period-specific views pass the same serialized evaluations.
+export function calculateTeamRanking(team, athletes, trainings) {
+  const positional = normalizeModality(team.modality) === "Futsal";
+  const roles = positional ? ["OUTFIELD", "GOALKEEPER"] : ["TEAM"];
+  const ranking = Object.fromEntries(roles.map(role => [role, []]));
+  const insufficient = Object.fromEntries(roles.map(role => [role, []]));
+  const history = trainings.filter(t => t.teamId === team.id);
+  const legacyCriteria = getTeamCriteria(team, "qualitative");
+  for (const athlete of [...athletes].sort(byAthleteId)) {
+    const scores = new Map();
+    for (const training of history) {
+      const record = training.athletes?.[athlete.id];
+      const role = positional ? record?.role : "TEAM";
+      if (!roles.includes(role)) continue;
+      const grade = rankingGrade(record, positional, legacyCriteria);
+      if (grade === null) continue;
+      if (!scores.has(role)) scores.set(role, []);
+      scores.get(role).push(grade);
+    }
+    const currentRole = positional ? evaluationRole(team.modality, athlete.position) : "TEAM";
+    if (currentRole && !scores.has(currentRole)) scores.set(currentRole, []);
+    if (!scores.size) scores.set("UNASSIGNED", []);
+    for (const [role, values] of scores) {
+      const row = { ...athlete, score: values.length ? meanOf(values) : null, evaluationCount: values.length, adjustedScore: null };
+      if (values.length >= MIN_RANKING_EVALUATIONS) ranking[role].push(row);
+      else (insufficient[role] ??= []).push(row);
+    }
+  }
+  for (const role of roles) {
+    const rows = ranking[role];
+    if (!rows.length) continue;
+    const reference = meanOf(rows.map(row => row.score));
+    for (const row of rows) row.adjustedScore = adjustedRankingScore(row.evaluationCount, row.score, reference);
+    rows.sort((a, b) => b.adjustedScore - a.adjustedScore || b.score - a.score ||
+      b.evaluationCount - a.evaluationCount || byAthleteId(a, b));
+  }
+  return { ...ranking, insufficient };
 }

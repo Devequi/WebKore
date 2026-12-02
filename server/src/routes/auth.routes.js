@@ -1,8 +1,7 @@
 import bcrypt from "bcryptjs";
 import { queueAvatarDeletion } from "../domain/avatars.js";
 import { Router } from "express";
-import { positionRankings } from "../../../shared/evaluations.js";
-import { normalizeModality } from "../../../shared/criteria.js";
+import { calculateTeamRanking } from "../../../shared/evaluations.js";
 import { calculateAge } from "../../../shared/birthDate.js";
 
 import { requireAuth } from "../middleware/auth.js";
@@ -68,10 +67,9 @@ async function buildSessionPayload(userId) {
 
   const clientTrainings = trainings.map((training) => toClientTraining(training, training.team));
   const teamRankings = user.role === "COACH" ? Object.fromEntries(teams
-    .filter((team) => normalizeModality(team.modality) === "Futsal")
-    .map((team) => [team.id, positionRankings(
+    .map((team) => [team.id, calculateTeamRanking(team,
       team.memberships.filter((membership) => membership.status === "APPROVED").map((membership) => toPublicUser(membership.athlete, membership)),
-      clientTrainings.filter((training) => training.teamId === team.id)
+      clientTrainings
     )])) : {};
   return {
     user: toPublicUser(user),

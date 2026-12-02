@@ -7,7 +7,7 @@ import { createApp } from "../server/src/app.js";
 import { prisma as apiPrisma } from "../server/src/db/prisma.js";
 import { recordContext, prepareEvaluation, prepareMeasurements, prepareStats } from "../server/src/domain/evaluations.js";
 import { defaultQualitativeCriteria, metricCatalog } from "../shared/criteria.js";
-import { criteriaFor, positionRankings } from "../shared/evaluations.js";
+import { criteriaFor, calculateTeamRanking } from "../shared/evaluations.js";
 import { isDateOnly, todayDateOnly } from "../shared/birthDate.js";
 import { filterEvolution } from "../src/features/performance/model/athletePerformance.js";
 
@@ -92,7 +92,7 @@ try {
   assert.equal(state.memberships.filter((item) => item.teamId === tryouts.id && item.status === "pending").length, 2);
   const trainings = state.trainings.filter((item) => item.teamId === team.id);
   assert.deepEqual(["30", "90", "all"].map((period) => filterEvolution(trainings, period, today).length), [5, 10, 15]);
-  const ranks = positionRankings(members.map(({ athleteId: id }) => ({ id })), trainings);
+  const ranks = calculateTeamRanking(team, members.map(({ athleteId: id }) => ({ id })), trainings);
   assert.equal(ranks.GOALKEEPER.length, 5);
   assert.equal(ranks.OUTFIELD.length, 25);
   assert.ok(trainings.some((training) => Object.values(training.athletes).some((record) => record.goalkeeperIndicators?.defensiveEfficiency > 0)));

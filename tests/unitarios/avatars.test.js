@@ -4,6 +4,7 @@ import sharp from "sharp";
 import { Writable } from "node:stream";
 import { v2 as cloudinary } from "cloudinary";
 import { avatarStorage } from "../../server/src/lib/avatarStorage.js";
+import { avatarFailure, logAvatarFailure } from "../../server/src/lib/avatarErrors.js";
 import { avatarLimit, prepareAvatar } from "../../server/src/domain/avatars.js";
 
 test("foto é orientada antes do recorte e entregue em WebP 512 sem metadados pessoais", async () => {
@@ -26,6 +27,25 @@ test("valida bytes, tamanho, formato e limites do recorte", async () => {
   for (const crop of ["{}", "null", '{"x":8,"y":0,"width":5,"height":5}', '{"x":0,"y":0,"width":3,"height":2}'])
     await assert.rejects(prepareAvatar(bytes, crop), { status: 400 });
   await assert.rejects(prepareAvatar(bytes.subarray(0, 40)), { status: 400 });
+});
+
+test("recusa de credenciais, falha externa e schema ausente têm diagnósticos distintos e sanitizados", t => {
+  const secret = "segredo-de-teste";
+  const log = t.mock.method(console, "warn", () => {});
+  for (const [stage, cause, code, status] of [
+    ["storage.upload", { http_code: 401, message: "Invalid cloud_name " + secret }, "CLOUD_NAME_MISMATCH", 503],
+    ["storage.upload", { http_code: 500, message: secret }, "HTTP_500", 502],
+    ["db.reserve", { code: "P2021", message: secret }, "P2021", 503]
+  ]) {
+    const error = avatarFailure(stage, { ...cause, name: secret, stack: "Error: " + secret + "\n    at " + secret });
+    assert.equal(error.status, status);
+    logAvatarFailure(error, "test-id");
+    const line = log.mock.calls.at(-1).arguments[0];
+    assert.equal(line.includes(secret), false);
+    assert.equal(error.message.includes(secret), false);
+    const entry = JSON.parse(line);
+    assert.deepEqual([entry.stage, entry.code, entry.requestId], [stage, code, "test-id"]);
+  }
 });
 
 test("o SDK usa entrega authenticated e o backend consulta uma URL assinada de curta duração", async t => {
