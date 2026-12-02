@@ -6,6 +6,7 @@ import { MobileFormDetails } from "../../components/ui/MobileFormDetails.jsx";
 import { BirthDateField } from "../../components/ui/BirthDateField.jsx";
 import { useConfirmation } from "../../components/ui/ConfirmDialog.jsx";
 import { ProfileSection } from "./ProfileSection.jsx";
+import { AvatarEditor } from "./AvatarEditor.jsx";
 import { validateBirthDate } from "../../../shared/birthDate.js";
 import { useTodayDate } from "../../hooks/useTodayDate.js";
 import { PrivacyProfile } from "../privacy/Privacy.jsx";
@@ -85,7 +86,7 @@ export function MyProfilePage({ currentUser, actions, onLogout }) {
     {confirmation}
     <div className="profile-frame">
       <header className="profile-identity">
-        <Avatar name={currentUser.name} photo={currentUser.photo} />
+        <Avatar user={currentUser} />
         <div className="profile-identity__name"><h2>{currentUser.name}</h2><span className="profile-role" aria-label="Perfil de acesso">{athlete ? "Atleta" : "Treinador"}</span></div>
         {hasCreatedAt && <p className="profile-created">Conta criada em <time dateTime={createdAt.toISOString()}>{createdAt.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</time></p>}
       </header>
@@ -108,6 +109,7 @@ export function MyProfilePage({ currentUser, actions, onLogout }) {
             </fieldset>
           </form>
         </ProfileSection>
+        <AvatarEditor user={currentUser} changeAvatar={actions.changeAvatar} />
       </div>
       <div className="profile-content" role="tabpanel" id={`${id}-panel-1`} aria-labelledby={`${id}-tab-1`} hidden={tab !== 1}>
         <ProfileSection title="Acesso à conta" description="Gerencie sua senha de acesso.">

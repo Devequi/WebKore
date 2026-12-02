@@ -66,10 +66,7 @@ export function RequestsPage({ actions, state, team }) {
               className="request-card"
               key={atleta.id}
             >
-              <Avatar
-                name={atleta.name}
-                photo={atleta.photo}
-              />
+              <Avatar user={atleta} />
 
               <div>
                 <strong>{atleta.name}</strong>

@@ -72,3 +72,5 @@
   .athlete-training-dialog { padding: var(--space-md); }
 }
 
+.athlete-chart-table .list-search { margin-block: var(--space-sm); }
+.athlete-chart-table .list-pagination { margin-top: var(--space-sm); }

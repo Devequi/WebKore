@@ -182,6 +182,7 @@ export function useWebKoreData() {
     renameCriterion: (payload) => editCriterion(payload, "rename"),
     deleteTeam: ({ teamId }) => mutate(() => api.deleteTeam(teamId)),
     updateUser: ({ patch }) => mutate(() => api.updateMe(patch)),
+    changeAvatar: body => mutate(() => api.changeAvatar(body)),
     async deleteUser() {
       const token = getAuthToken();
       await api.deleteMe();

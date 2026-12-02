@@ -8,6 +8,7 @@ import { individualEvolution, individualSeries } from "../model/individualEvolut
 import { CollapsiblePanel } from "../../../components/ui/CollapsiblePanel.jsx";
 import { chartSeries } from "./chartAppearance.jsx";
 import { EvolutionPlot } from "./EvolutionPlot.jsx";
+import { EvolutionTable } from "./EvolutionTable.jsx";
 import { TrainingDetails } from "../../training/TrainingHistory.jsx";
 
 const title = "Evolução de desempenho";
@@ -97,12 +98,10 @@ export function AthleteDashboard({ trainings, athlete, team, showSummary = false
         ? "Sem valores registrados para esta visualização." : "Sem registros do perfil atual neste período."}</p>}
     {outsideProfile > 0 && <p className="athlete-note individual-evolution__history-note">Registros de outros perfis ou sem posição registrada estão no histórico de treinos.</p>}
     {coverage && <p className="athlete-note">{coverage}</p>}
-    {table.length > 0 && <details className="athlete-chart-table">
-      <summary>Consultar notas em tabela</summary>
-      <div className="athlete-table-scroll"><table>
+    {table.length > 0 && <EvolutionTable rows={table}>{pageRows => <>
         {isGoalkeeper && <caption className="individual-evolution__visually-hidden">{tableLabel}</caption>}
         <thead><tr><th scope="col">Treino</th><th scope="col">{metric?.label || "Registro"}</th></tr></thead>
-        <tbody>{table.map((row) => <tr key={row.trainingId}>
+        <tbody>{pageRows.map((row) => <tr key={row.trainingId}>
           <td><button type="button" className="individual-evolution__training" aria-haspopup="dialog" onClick={() => setSelectedId(row.trainingId)}>
             <time dateTime={row.date}>{formatDate(row.date)}</time>
             <small>{row.title || `Treino ${row.type || "registrado"}`}</small>
@@ -110,8 +109,7 @@ export function AthleteDashboard({ trainings, athlete, team, showSummary = false
           </button></td>
           <td>{row.present === false ? "Ausente" : row.value !== null ? unit.format(row.value) : "Sem registro"}</td>
         </tr>)}</tbody>
-      </table></div>
-    </details>}
+    </>}</EvolutionTable>}
     <TrainingDetails selected={trainings.find((training) => training.id === selectedId)} athleteId={athlete.id} onClose={() => setSelectedId(null)} />
   </CollapsiblePanel>
   </>;

@@ -71,7 +71,7 @@ function AthleteProfile({ athlete, team, stats, averageScore, today, actions, he
 
   return <section className="panel athlete-profile-panel">
     <div className="athlete-profile-header">
-      <Avatar name={athlete.name} photo={athlete.photo} size="lg" />
+      <Avatar user={athlete} size="lg" />
       <div className="athlete-profile-identity">
         <h2 ref={headingRef} tabIndex={-1}>{athlete.name}</h2>
         <p>{[athlete.position || "Posição não informada", formatAge(athlete.birthDate, today),
@@ -233,7 +233,7 @@ export function AthletesPage({
 
             return <div className="roster-row" key={atleta.id}><button type="button" className={selected ? "athlete-card athlete-card--active" : "athlete-card"}
               aria-pressed={selected} onClick={() => selectAthlete(atleta.id)}>
-              <Avatar name={atleta.name} photo={atleta.photo} />
+              <Avatar user={atleta} />
               <div className="athlete-card__identity"><strong title={atleta.name}>{atleta.name}</strong>{atleta.isManaged && <small className="athlete-badge">Sem conta</small>}<span title={identity}>{identity}</span></div>
               <small>{percent(statsAtleta.presenceAverage)}</small>
               <span className="roster-trend" data-trend={trend} aria-label={"Evolução recente " + trend + " " + delta}>{delta}</span>

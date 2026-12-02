@@ -20,9 +20,11 @@ export class NetworkError extends Error {
 }
 
 async function request(path, options = {}) {
+  const { binary, timeout = 10000, ...init } = options;
+  const multipart = options.body instanceof FormData;
   const token = getAuthToken();
   const headers = {
-    "Content-Type": "application/json",
+    ...(!multipart && { "Content-Type": "application/json" }),
     ...(options.headers || {})
   };
 
@@ -33,11 +35,11 @@ async function request(path, options = {}) {
   let response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
-      ...options,
+      ...init,
       headers,
-      body: options.body ? JSON.stringify(options.body) : undefined,
+      body: multipart ? options.body : options.body ? JSON.stringify(options.body) : undefined,
       cache: "no-store",
-      signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000)
+      signal: options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout)
     });
   } catch (error) {
     if (options.signal?.aborted) throw error;
@@ -45,6 +47,7 @@ async function request(path, options = {}) {
   }
 
   if (response.status === 204) return null;
+  if (binary && response.ok) return response.blob();
 
   const data = await response.json().catch(() => null);
 
@@ -58,6 +61,8 @@ async function request(path, options = {}) {
 }
 
 export const api = {
+  avatar(id, signal) { return request(`/avatars/${encodeURIComponent(id)}`, { binary: true, signal }); },
+  changeAvatar(body) { return request("/avatars/me", { method: body ? "POST" : "DELETE", body, timeout: 65000 }); },
   saveGoal(teamId, id, body) {
     return request(`/goals/${encodeURIComponent(teamId)}${id ? "/" + encodeURIComponent(id) : ""}`, { method: id ? "PATCH" : "POST", body });
   },

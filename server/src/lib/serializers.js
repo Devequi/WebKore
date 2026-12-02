@@ -56,6 +56,7 @@ export function toPublicUser(user, membership) {
     email: user.email,
     birthDate: toDateOnly(user.birthDate) ?? null,
     photo: user.photoUrl || user.name.split(" ").slice(0, 2).map((part) => part[0]).join("").toUpperCase(),
+    ...(user.avatarPublicId && { avatarVersion: createHash("sha256").update(user.avatarPublicId).digest("hex").slice(0, 24) }),
     number: membership?.number ?? undefined,
     position: membership?.position ?? undefined,
     createdAt: user.createdAt,

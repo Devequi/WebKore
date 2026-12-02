@@ -20,15 +20,18 @@ server {
     add_header Referrer-Policy no-referrer always;
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
     # A UI usa estilos inline do React/Recharts. Scripts permanecem restritos a self.
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests" always;
-    location /api/ {
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests" always;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Real-IP $remote_addr;
+    location = /api/avatars/me {
+        client_max_body_size 6m;
+        proxy_request_buffering off;
+        proxy_http_version 1.1;
         proxy_pass http://127.0.0.1:3333;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        # Sobrescreve cabeçalhos fornecidos pelo cliente.
-        proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_set_header X-Real-IP $remote_addr;
     }
+    location /api/ { proxy_pass http://127.0.0.1:3333; }
     location ~ /\. { deny all; }
     location /assets/ { try_files $uri =404; }
     location / { try_files $uri $uri/ /index.html; }

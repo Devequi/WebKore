@@ -1,4 +1,5 @@
 import { goalsRouter } from "./routes/goals.routes.js";
+import { createAvatarRouter } from "./routes/avatars.routes.js";
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
@@ -11,7 +12,7 @@ import { teamsRouter } from "./routes/teams.routes.js";
 import { trainingsRouter } from "./routes/trainings.routes.js";
 import { legalRouter } from "./routes/legal.routes.js";
 
-export function createApp() {
+export function createApp({ avatarStorage } = {}) {
   getJwtSecret();
   getSessionSeconds();
   const app = express();
@@ -33,6 +34,7 @@ export function createApp() {
   app.use(originGuard(origins));
   app.use(cors({ origin: origins, methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"], allowedHeaders: ["Content-Type", "Authorization"], maxAge: 600 }));
   app.use("/api", limits.api);
+  app.use("/api/avatars", createAvatarRouter(avatarStorage));
   app.use("/api/auth/login", limits.login);
   app.use("/api/auth/register", limits.register);
   app.use(express.json({ limit: "100kb", inflate: false }));

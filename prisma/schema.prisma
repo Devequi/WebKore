@@ -33,6 +33,7 @@ model User {
   passwordHash String
   role         UserRole
   photoUrl     String?
+  avatarPublicId String?
   birthDate    DateTime?    @db.Date
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
@@ -41,6 +42,12 @@ model User {
   authVersion  Int          @default(0)
   sessions     AuthSession[]
   legalDecisions LegalDecision[]
+}
+
+model AvatarCleanup {
+  publicId String @id
+  dueAt DateTime
+  @@index([dueAt])
 }
 
 // Append-only through the application. Publication creates new rows, never edits text.

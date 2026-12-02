@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import { queueAvatarDeletion } from "../domain/avatars.js";
 import { Router } from "express";
 import { positionRankings } from "../../../shared/evaluations.js";
 import { normalizeModality } from "../../../shared/criteria.js";
@@ -48,8 +49,8 @@ async function buildSessionPayload(userId) {
       if (user.role === "ATHLETE" || membership.status === "APPROVED") {
         visibleUserMap.set(athlete.id, athlete);
       } else if (!visibleUserMap.has(athlete.id)) {
-        const { id, name, photo, role } = athlete;
-        visibleUserMap.set(id, { id, name, photo, role });
+        const { id, name, photo, role, avatarVersion } = athlete;
+        visibleUserMap.set(id, { id, name, photo, role, avatarVersion });
       }
     });
   });
@@ -275,6 +276,8 @@ authRouter.delete("/me", requireAuth, async (request, response) => {
         });
       }
 
+      const [account] = await transaction.$queryRaw`SELECT avatarPublicId FROM User WHERE id = ${request.user.id} FOR UPDATE`;
+      await queueAvatarDeletion(transaction, account.avatarPublicId);
       await transaction.user.delete({
         where: { id: request.user.id }
       });

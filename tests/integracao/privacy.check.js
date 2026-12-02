@@ -1,5 +1,6 @@
 // Explicit isolated MySQL integration suite. Never uses an existing database for fixtures.
 import assert from "node:assert/strict";
+import { checkAvatars, memoryAvatarStorage } from "./avatars.js";
 import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { createServer as createSocketServer } from "node:net";
@@ -45,7 +46,8 @@ try {
     await new Promise(resolve => socket.close(resolve));
   }
   const { createApp } = await import("../../server/src/app.js");
-  server = createApp().listen(0, "127.0.0.1");
+  const storage = memoryAvatarStorage();
+  server = createApp({ avatarStorage: storage }).listen(0, "127.0.0.1");
   await new Promise(resolve => server.once("listening", resolve));
   const base = `http://127.0.0.1:${server.address().port}/api`;
   async function request(path, method = "GET", body, token, expected = 200) {
@@ -172,12 +174,17 @@ try {
     prisma.legalDocument.findMany = async () => { throw Object.assign(new Error("fixture-offline"), { code: "P1001" }); };
     try { await request("/legal/documents", "GET", undefined, null, 500); } finally { prisma.legalDocument.findMany = original; }
   });
+  let activeAvatar;
+  await check("fotos privadas, vínculos, concorrência e recuperação de falhas", async () => {
+    activeAvatar = await checkAvatars({ prisma, storage, base, athlete, coach });
+  });
   await check("exclusão remove registros esportivos órfãos e decisões", async () => {
     const team = await prisma.team.create({ data: { coachId: coach.user.id, name: "Fixture", modality: "Futsal", code: "FIXTURE" } });
     const training = await prisma.training.create({ data: { teamId: team.id, date: new Date(), type: "PHYSICAL" } });
     await prisma.membership.create({ data: { teamId: team.id, athleteId: athlete.user.id, status: "REMOVED" } });
     await prisma.trainingRecord.create({ data: { athleteId: athlete.user.id, trainingId: training.id, evaluation: { create: {} } } });
     await request("/auth/me", "DELETE", undefined, athlete.token, 204);
+    assert.ok(await prisma.avatarCleanup.findUnique({ where: { publicId: activeAvatar } }));
     assert.equal(await prisma.trainingRecord.count({ where: { athleteId: athlete.user.id } }), 0);
     assert.equal(await prisma.legalDecision.count({ where: { userId: athlete.user.id } }), 0);
     await request("/legal/me", "GET", undefined, athlete.token, 401);

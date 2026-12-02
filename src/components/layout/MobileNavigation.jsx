@@ -65,7 +65,7 @@ export function CoachNavigation({ tabs, activeView, onNavigate, onLobby, onLogou
       navRef={navRef} grouped collapsed={collapsed} />
     <div className="sidebar-account">
       {!collapsed && currentUser.role === "athlete" && <h2 className="sidebar-group-title">Conta</h2>}
-      {!collapsed && <div className="profile-chip"><Avatar name={currentUser.name} photo={currentUser.photo} />
+      {!collapsed && <div className="profile-chip"><Avatar user={currentUser} />
         <div><strong title={currentUser.name}>{currentUser.name}</strong><span>{currentUser.role === "coach" ? "Treinador" : "Atleta"}</span></div>
       </div>}
       {profile && <NavigationItem tab={profile} activeView={activeView} onNavigate={onNavigate} collapsed={collapsed} />}

@@ -51,3 +51,8 @@
 .profile-page .profile-delete .button{color:var(--error);background:transparent;border:0;padding-inline:var(--space-sm);flex-shrink:0}
 @media(max-width:780px){.profile-page .profile-section{grid-template-columns:1fr;gap:var(--space-md)}.profile-section__intro p{max-width:60ch}.profile-section__body{max-width:none}}
 @media(max-width:480px){.profile-identity{gap:.75rem;padding:1.1rem;flex-wrap:wrap}.profile-identity h2{font-size:1.1rem}.profile-created{display:block;flex-basis:100%;text-align:left;font-size:.8rem}.profile-created time{margin-left:.4rem}.profile-tabbar{padding:0 1rem 1rem}.profile-tabs{display:flex;width:100%}.profile-page .profile-tabs button{flex:1;padding:.55rem .45rem;gap:.35rem;font-size:var(--text-sm)}.profile-tabs svg{display:none}.profile-content{padding:0 1.1rem}.profile-page .profile-section{padding:1.25rem 0}.profile-field-pair{grid-template-columns:90px minmax(0,1fr);gap:.75rem}.profile-page .legal-document-row{grid-template-columns:1fr}.profile-doc-status{justify-self:start;font-size:.8rem}.profile-page .profile-delete{align-items:flex-start}.profile-delete p{max-width:24ch}.profile-save .button{width:100%}}
+.avatar-editor { display: grid; gap: var(--space-md); border: 0; padding: 0; margin: 0; min-width: 0; }
+.avatar-editor label { display: grid; gap: var(--space-sm); }
+.avatar-editor input { max-width: 100%; min-width: 0; }
+.avatar-editor__crop { position: relative; width: min(100%, 22rem); aspect-ratio: 1; overflow: hidden; border-radius: var(--radius); background: var(--surface-strong); }
+.avatar-editor__actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }

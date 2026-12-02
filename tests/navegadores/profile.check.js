@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { expect } from "@playwright/test";
+import sharp from "sharp";
 
 // Uses only the disposable database and API created by legal-integration-check.js.
 export async function runProfileBrowserChecks(browser, origin, apiBase) {
@@ -29,6 +30,18 @@ export async function runProfileBrowserChecks(browser, origin, apiBase) {
       const privacy = page.getByRole("tab", { name: "Privacidade e segurança", exact: true });
       await check(personal).toHaveAttribute("aria-selected", "true");
       await check(page.locator(".profile-identity")).toContainText(name);
+      await page.setViewportSize({ width: role === "athlete" ? 360 : 1440, height: 900 });
+      const photo = await sharp({ create: { width: 80, height: 60, channels: 3, background: "green" } }).png().toBuffer();
+      for (const label of ["Adicionar foto", "Substituir foto"]) {
+        await page.getByLabel(label).setInputFiles({ name: "perfil.png", mimeType: "image/png", buffer: photo });
+        await page.getByRole("slider", { name: "Zoom" }).press("ArrowRight");
+        await page.getByRole("button", { name: "Salvar foto", exact: true }).click();
+        await check(page.getByText("Foto salva.", { exact: true })).toBeVisible();
+        await check.poll(() => page.locator(".profile-identity .avatar img").evaluateAll(images => images[0]?.naturalWidth)).toBe(512);
+      }
+      await page.getByRole("button", { name: "Remover foto" }).click();
+      await check(page.getByText("Foto removida.")).toBeVisible();
+      await check(page.locator(".profile-identity .avatar")).toHaveText(role === "coach" ? "RA" : "MC");
       await check(page.locator(".profile-created")).toContainText("Conta criada em");
       await check(page.getByText("Identificação da conta", { exact: true })).toHaveCount(0);
       await check(page.getByText("Informações da conta", { exact: true })).toHaveCount(0);

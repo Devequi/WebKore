@@ -6,6 +6,7 @@ import { useTodayDate } from "../../../hooks/useTodayDate.js";
 import { CollapsiblePanel } from "../../../components/ui/CollapsiblePanel.jsx";
 import { chartSeries } from "./chartAppearance.jsx";
 import { EvolutionPlot } from "./EvolutionPlot.jsx";
+import { EvolutionTable } from "./EvolutionTable.jsx";
 import { TeamChartSummary } from "./TeamChartInsights.jsx";
 
 function emptyMessage(data, points, criterion) {
@@ -76,13 +77,13 @@ export function EvolutionChart({ data = [], criteria: suppliedCriteria = [], tit
       <EvolutionPlot yAxis={yAxis} teamProfile={teamProfile} tapTooltip={Boolean(teamProfile)} data={chartData} series={visible} area={dashboard || selected} showLegend={!dashboard}
         evaluatedCount={evaluated.length}
         label={`${title}: ${selected || "visão geral"}, notas de zero a dez. Use as setas para consultar os treinos.`} />
-      <details className="athlete-chart-table"><summary>Consultar notas em tabela</summary><div className="athlete-table-scroll"><table>
+      <EvolutionTable rows={plot.data}>{rows => <>
         <thead><tr><th>Treino</th>{visible.map((item) => <th key={item.key}>{item.name}</th>)}</tr></thead>
-        <tbody>{plot.data.map((point) => <tr key={point.trainingId}>
+        <tbody>{rows.map((point) => <tr key={point.trainingId}>
           <td>{formatDate(point.date)}<small>{point.title || (point.type ? `Treino ${point.type.toLowerCase()}` : point.trainingId)}</small></td>
           {visible.map((item) => <td key={item.key}>{scoreLabel(point[item.key])}</td>)}
         </tr>)}</tbody>
-      </table></div></details>
+      </>}</EvolutionTable>
     </>}
     {footer}
   </CollapsiblePanel>;

@@ -1,6 +1,8 @@
 import { prisma } from "./src/db/prisma.js";
 import { createApp } from "./src/app.js";
 import "./src/config/environment.js";
+import { cleanAvatars } from "./src/domain/avatars.js";
+import { avatarStorage } from "./src/lib/avatarStorage.js";
 
 const port = Number(process.env.PORT || 3333);
 const host = process.env.HOST || "127.0.0.1";
@@ -10,6 +12,16 @@ const app = createApp();
 const server = app.listen(port, host, () => {
   console.log(`WebKore API running on http://${host}:${port}`);
 });
+
+let cleaning = false;
+const cleanupTimer = setInterval(async () => {
+  if (cleaning || !process.env.CLOUDINARY_URL) return;
+  cleaning = true;
+  try { await cleanAvatars(prisma, avatarStorage); }
+  catch { console.warn("Não foi possível consultar as exclusões de fotos pendentes."); }
+  finally { cleaning = false; }
+}, 60_000);
+cleanupTimer.unref();
 
 server.on("error", (error) => {
   if (error.code === "EADDRINUSE") {
@@ -21,6 +33,7 @@ server.on("error", (error) => {
 });
 
 function shutdown() {
+  clearInterval(cleanupTimer);
   const deadline = setTimeout(() => process.exit(1), 15000);
   deadline.unref();
   server.close(async () => {
