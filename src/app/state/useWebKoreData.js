@@ -175,6 +175,7 @@ export function useWebKoreData() {
       if (token === getAuthToken()) resetSession();
     },
     refresh,
+    deleteGoal: (teamId, id) => mutate(() => api.deleteGoal(teamId, id)),
     saveGoal: (teamId, id, body) => mutate(() => api.saveGoal(teamId, id, body)),
     updateTeam: ({ teamId, patch }) => mutate(() => api.updateTeam(teamId, patch)),
     addCriterion: (payload) => editCriterion(payload, "add"),

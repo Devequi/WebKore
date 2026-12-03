@@ -34,7 +34,7 @@ export function AthleteDashboard({ athleteId, state, team, onOpenTraining, view 
     const position = { GOALKEEPER: "Goleiro", OUTFIELD: "Ala" }[goal.profile];
     return individualEvolution({ team, athlete: { ...athlete, position }, trainings, period: "all", today }).rows;
   }
-  if (view === "athlete-goals") return <PersonalGoals {...props} criteria={panel.criteria} goals={goals} rowsFor={rowsFor} save={(id, body) => actions.saveGoal(team.id, id, body)} />;
+  if (view === "athlete-goals") return <PersonalGoals {...props} criteria={panel.criteria} goals={goals} rowsFor={rowsFor} remove={id => actions.deleteGoal(team.id, id)} save={(id, body) => actions.saveGoal(team.id, id, body)} />;
   if (view === "athlete-performance") return <PersonalPerformance {...props} />;
   if (view === "athlete-trainings") return <PersonalHistory {...props} />;
   const scores = panel.evaluated.map(t => recordScore(t.athletes[athleteId]));

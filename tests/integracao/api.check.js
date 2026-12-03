@@ -114,6 +114,10 @@ try {
     await request(goalPath + "/" + goal.id, "PATCH", { ...goalBody, target: 8 }, athlete.token, 204);
     await request(goalPath + "/" + goal.id, "PATCH", { archived: true }, athlete.token, 204);
     assert.equal((await request("/auth/me", "GET", undefined, athlete.token)).state.goals[0].archived, true);
+    await request(goalPath + "/" + goal.id, "DELETE", undefined, guest.token, 404);
+    await request(goalPath + "/" + goal.id, "DELETE", undefined, validToken, 403);
+    await request(goalPath + "/" + goal.id, "DELETE", undefined, athlete.token, 204);
+    assert.equal((await request("/auth/me", "GET", undefined, athlete.token)).state.goals.length, 0);
     await api.deleteMembership(team.id, guest.user.id);
     const athleteInDashboard = (await api.me()).state.users.find((item) => item.id === athlete.user.id);
     assert.equal(athleteInDashboard.birthDate, "2004-02-29");

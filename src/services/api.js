@@ -63,6 +63,9 @@ async function request(path, options = {}) {
 export const api = {
   avatar(id, signal) { return request(`/avatars/${encodeURIComponent(id)}`, { binary: true, signal }); },
   changeAvatar(body) { return request("/avatars/me", { method: body ? "POST" : "DELETE", body, timeout: 65000 }); },
+  deleteGoal(teamId, id) {
+    return request(`/goals/${encodeURIComponent(teamId)}/${encodeURIComponent(id)}`, { method: "DELETE" });
+  },
   saveGoal(teamId, id, body) {
     return request(`/goals/${encodeURIComponent(teamId)}${id ? "/" + encodeURIComponent(id) : ""}`, { method: id ? "PATCH" : "POST", body });
   },

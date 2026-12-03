@@ -1,6 +1,7 @@
 import { SearchInput, Pagination } from "../../components/ui/ListControls.jsx";
 import { usePaginatedList } from "../../hooks/usePaginatedList.js";
 import { useState } from "react";
+import { useConfirmation } from "../../components/ui/ConfirmDialog.jsx";
 import { Button } from "../../components/ui/Button.jsx";
 import { goalProgress } from "../../../shared/personalGoals.js";
 import { numberLabel } from "./model/personalPanel.js";
@@ -12,10 +13,23 @@ export function GoalResult({ goal, rows, today }) {
     <small>{result.status} · {result.count} registros{goal.deadline && ` · Prazo ${formatDate(goal.deadline)}`}</small></div>;
 }
 
-export function PersonalGoals({ goals, rowsFor, criteria, today, save }) {
+export function PersonalGoals({ goals, rowsFor, criteria, today, save, remove }) {
   const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const { confirmAction, confirmation } = useConfirmation();
+  async function deleteGoal(goal) {
+    if (!await confirmAction({ title: "Excluir meta?", label: "Excluir meta",
+      description: `A meta “${goal.label}” será excluída permanentemente.` })) return;
+    setBusy(true); setMessage("");
+    try {
+      await remove(goal.id);
+      if (editing?.id === goal.id) setEditing(null);
+      setMessage("Meta excluída.");
+    } catch (error) { setMessage(error.message); }
+    finally { setBusy(false); }
+  }
+  const deleteButton = goal => <Button variant="ghost" disabled={busy} onClick={() => deleteGoal(goal)}>Excluir meta</Button>;
   const field = (key, value) => setEditing(form => ({ ...form, [key]: value }));
   async function submit(id, body) {
     setBusy(true); setMessage("");
@@ -29,6 +43,7 @@ export function PersonalGoals({ goals, rowsFor, criteria, today, save }) {
   const activeList = usePaginatedList(active, options);
   const archivedList = usePaginatedList(archived, options);
   return <div className="page-stack personal-goals">
+    {confirmation}
     {message && <p role="status">{message}</p>}
     <section className="panel page-stack"><h2>Metas pessoais</h2>
       <p>Acompanhe sua média por critério, considerando as avaliações registradas até o prazo.</p>
@@ -47,8 +62,8 @@ export function PersonalGoals({ goals, rowsFor, criteria, today, save }) {
     {!!active.length && <SearchInput list={activeList} label="Buscar meta ativa" />}
     {activeList.items.map(g => <article key={g.id} className="panel personal-row"><GoalResult goal={g} rows={rowsFor(g)} today={today} />
       <div className="personal-actions"><Button variant="ghost" disabled={busy} onClick={() => setEditing({ ...g, metric: criteria.some(c => c.id === g.metric) ? g.metric : "" })}>Editar</Button>
-      <Button variant="ghost" disabled={busy} onClick={() => submit(g.id, { archived: true })}>Arquivar</Button></div></article>)}
+      <Button variant="ghost" disabled={busy} onClick={() => submit(g.id, { archived: true })}>Arquivar</Button>{deleteButton(g)}</div></article>)}
     <Pagination list={activeList} />
-    {!!archived.length && <details className="panel"><summary>Arquivadas ({archived.length})</summary><SearchInput list={archivedList} label="Buscar meta arquivada" />{archivedList.items.map(g => <GoalResult key={g.id} goal={g} today={today} rows={rowsFor(g)} />)}<Pagination list={archivedList} /></details>}
+    {!!archived.length && <details className="panel"><summary>Arquivadas ({archived.length})</summary><SearchInput list={archivedList} label="Buscar meta arquivada" />{archivedList.items.map(g => <article key={g.id} className="personal-row"><GoalResult goal={g} today={today} rows={rowsFor(g)} />{deleteButton(g)}</article>)}<Pagination list={archivedList} /></details>}
   </div>;
 }

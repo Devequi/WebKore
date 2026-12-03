@@ -39,5 +39,16 @@ async function save(request, response, next) {
     response.sendStatus(204);
   } catch (error) { next(error); }
 }
+goalsRouter.delete("/:teamId/:goalId", async (request, response, next) => {
+  try {
+    if (request.user.role !== "ATHLETE") throw new HttpError(403, "Ação exclusiva do atleta.");
+    const { teamId, goalId } = request.params;
+    const result = await prisma.personalGoal.deleteMany({ where: {
+      id: goalId, membership: { teamId, athleteId: request.user.id, status: "APPROVED" }
+    } });
+    if (!result.count) throw new HttpError(404, "Meta não encontrada.");
+    response.sendStatus(204);
+  } catch (error) { next(error); }
+});
 goalsRouter.post("/:teamId", save);
 goalsRouter.patch("/:teamId/:goalId", save);
