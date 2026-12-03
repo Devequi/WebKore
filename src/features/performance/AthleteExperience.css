@@ -25,6 +25,9 @@
 .personal-goals { width: 100%; max-width: 60rem; }
 .personal-goals .panel > .button { justify-self: start; width: auto; }
 .athlete-facts.personal-attendance { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.athlete-facts.personal-attendance dt,
+.personal-attendance + .personal-filters :is(label, select) { font-size: var(--text-base); }
+.athlete-facts.personal-attendance dd { font-size: var(--text-xl); line-height: 1.25; }
 @media (min-width: 768px) {
   .athlete-facts.personal-attendance { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
